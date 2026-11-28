@@ -1,5 +1,4 @@
-import HeadlineSmooth
-import CounterModel
+import SmoothBias
 import CounterPopulationGram
 import Mathlib.Tactic
 
@@ -141,29 +140,5 @@ theorem gap : ∃ lam : ℝ, 0<lam ∧ SmoothBias.PopulationGap 3 model lam := b
   cases q
   · exact (mul_le_mul_of_nonneg_right (min_le_left ..) (sq_nonneg _)).trans (ha' v)
   · exact (mul_le_mul_of_nonneg_right (min_le_right ..) (sq_nonneg _)).trans (hb' v)
-
-/-- The counterexample at N = 3 satisfies the exact smooth-branch hypotheses
-in the headline, with the grid target 1 + cos and its actual Gaussian Gram. -/
-theorem hypotheses : HeadlineSmooth.boundedDerivatives sigma ∧
-    HeadlineSmooth.positiveGram 3 model ∧ HeadlineSmooth.gridMean CounterModel.target=1 := by
-  obtain ⟨a,ha⟩ := derivative_bound
-  obtain ⟨b,hb⟩ := sigma_derivatives_bounded 2
-  obtain ⟨c,hc⟩ := sigma_derivatives_bounded 3
-  let D := max 1 (max |sigma 0| (max a (max b c)))
-  have d₀ : |sigma 0| ≤ D := (le_max_left ..).trans (le_max_right ..)
-  have d : max a (max b c) ≤ D := (le_max_right ..).trans (le_max_right ..)
-  have da := (le_max_left a (max b c)).trans d
-  have db := (le_max_left b c).trans ((le_max_right a (max b c)).trans d)
-  have dc := (le_max_right b c).trans ((le_max_right a (max b c)).trans d)
-  obtain ⟨k,hk,coer⟩ := gap
-  refine ⟨⟨D,le_max_left ..,d₀,fun z => (ha z).trans da,?_,?_⟩,?_,?_⟩
-  · intro z
-    simpa only [show 2=1+1 by norm_num,iteratedDeriv_succ,iteratedDeriv_one] using (hb z).trans db
-  · intro z
-    simpa only [show 3=2+1 by norm_num,show 2=1+1 by norm_num,iteratedDeriv_succ,iteratedDeriv_one] using
-      (hc z).trans dc
-  · intro q v hv
-    exact (mul_pos hk (sq_pos_of_pos (norm_pos_iff.mpr hv))).trans_le (coer q v)
-  · norm_num [HeadlineSmooth.gridMean,CounterModel.target,node,Fin.sum_univ_three]
 
 end CircleFiniteWidth.CounterUniformGap
