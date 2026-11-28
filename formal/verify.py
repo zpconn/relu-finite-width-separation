@@ -30,12 +30,115 @@ TIER = (
 # Check the mathematical exit criteria independently of the number of declarations
 # a change adds or removes in any particular file.
 CAPSTONES = {
+    "ReLUClarkeExperiment": (
+        "CircleFiniteWidth.ReLUClarkeExperiment.exists_selection",
+        "CircleFiniteWidth.ReLUClarkeExperiment.every_seed_endpoint",
+        "CircleFiniteWidth.ReLUClarkeExperiment.integrable_contrast",
+    ),
+    "ReLUUniformTracking": (
+        "CircleFiniteWidth.ReLUUniformTracking.tight",
+        "CircleFiniteWidth.ReLUUniformTracking.typicalSet_failure",
+    ),
+    "ReLUStaticCentering": (
+        "CircleFiniteWidth.ReLUTubeProbability.centered_on_sampleGood",
+    ),
+    "ReLURadialMajorant": (
+        "CircleFiniteWidth.ReLUTubeProbability.radialMajorant_memLp",
+    ),
+    "ReLUBulk": (
+        "CircleFiniteWidth.ReLUBulk.off_face_grid",
+    ),
+    "ReLUBulkExpectation": (
+        "CircleFiniteWidth.ReLUBulkExpectation.double_mean",
+    ),
+    "ReLUFaceWindows": (
+        "CircleReLUFaceStability.regular_convergence",
+    ),
+    "ReLUAllFixedMarks": (
+        "CircleFiniteWidth.ReLUFixedMark.uniform_physical",
+    ),
+    "ReLUResonantFixedMark": (
+        "CircleFiniteWidth.ReLUFixedMark.uniform_slow_center",
+    ),
+    "ReLUPreRelease": (
+        "CircleFiniteWidth.ReLUPreRelease.physical_decomposition",
+    ),
+    "ReLUSectorCount": (
+        "CircleFiniteWidth.ReLUSectorCount.mean_mark",
+        "CircleFiniteWidth.ReLUSectorCount.low_count",
+    ),
+    "ReLUErlang": (
+        "CircleFiniteWidth.ReLUErlang.squares_law",
+        "CircleFiniteWidth.ReLUErlang.density_bound",
+    ),
+    "ReLUErlangPairs": (
+        "CircleFiniteWidth.ReLUErlang.pair_exponential",
+        "CircleFiniteWidth.ReLUErlang.grouped_exponentials",
+    ),
+    "ReLUConditional": (
+        "CircleFiniteWidth.ReLUConditional.readouts_given_hidden",
+    ),
+    "ReLUResonanceProbability": (
+        "CircleFiniteWidth.ReLUResonanceProbability.uniform_small_ball",
+        "CircleFiniteWidth.ReLUResonanceProbability.perturbed_vanishing_ball",
+    ),
+    "ReLUPreReleaseMoving": (
+        "CircleFiniteWidth.ReLUPreReleaseReduction.moving_probability",
+    ),
+    "ReLUPreReleaseCancellation": (
+        "CircleFiniteWidth.ReLUPreReleaseTransfer.scoreSum_L1",
+    ),
+    "ReLUPhysicalRoots": (
+        "CircleFiniteWidth.ReLUPhysicalRoots.physical_root_control",
+        "CircleFiniteWidth.ReLUPhysicalRoots.roots_separate_of_prerelease",
+    ),
+    "ReLUThreeFluctuation": (
+        "CircleFiniteWidth.ReLUThreeFluctuation.small_error",
+        "CircleFiniteWidth.ReLUThreeFluctuation.distinct_roots",
+    ),
+    "ReLUTrappedModulus": (
+        "CircleFiniteWidth.ReLUTrappedModulus.physical",
+    ),
+    "ReLUMarkedSplit": (
+        "CircleFiniteWidth.ReLUSplitEvent.marked_split",
+    ),
+    "ReLUMixedCanonical": (
+        "CircleFiniteWidth.ReLUMixedCanonical.canonical_selected",
+        "CircleFiniteWidth.ReLUMixedCanonical.realizes",
+        "CircleFiniteWidth.ReLUMixedCanonical.positive",
+        "CircleFiniteWidth.ReLUMixedCanonical.normalized_limit",
+    ),
+    "KappaConstLimit": (
+        "CircleConstKappa.physical_paired",
+        "CircleConstKappa.paired_pos",
+        "CircleConstKappa.paired_limit",
+        "CircleConstKappa.normalized_limit",
+        "CircleConstKappa.enclosure",
+    ),
     "MirrorParity": (
         "MirrorParity.smooth_grid_parity",
         "MirrorParity.frozen_grid_parity",
         "MirrorParity.compact_flow_quadratic",
     ),
     "CounterexampleFlow": ("CircleFiniteWidth.Counterexample.actual_endpoint_infinite",),
+    "HeadlineReLUComplete": (
+        "CircleFiniteWidth.HeadlineReLU.coupled_law",
+        "CircleFiniteWidth.HeadlineReLU.mixed_endpoint",
+        "CircleFiniteWidth.HeadlineReLU.constant_endpoint",
+        "CircleFiniteWidth.HeadlineReLU.separation",
+        "CircleFiniteWidth.HeadlineReLU.common_split_event",
+    ),
+    "HeadlineReLU": (
+        "CircleFiniteWidth.HeadlineReLU.populationReference_eq",
+        "CircleFiniteWidth.HeadlineReLU.shortfall_eq",
+        "CircleFiniteWidth.HeadlineReLU.coefficient_limits",
+        "CircleFiniteWidth.HeadlineReLU.pure_sliding",
+    ),
+    "ReLUClarkeExperiment": (
+        "CircleFiniteWidth.ReLUClarkeExperiment.exists_selection",
+        "CircleFiniteWidth.ReLUClarkeExperiment.every_seed_endpoint",
+        "CircleFiniteWidth.ReLUClarkeExperiment.integrable_contrast",
+    ),
     "HeadlineSmooth": (
         "CircleFiniteWidth.HeadlineSmooth.smooth_law",
         "CircleFiniteWidth.HeadlineSmooth.frozen_law",

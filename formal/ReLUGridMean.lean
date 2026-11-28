@@ -175,6 +175,68 @@ theorem measurable_error {Ω : Type*} [MeasurableSpace Ω] {N m : ℕ} (u v : Fi
 
 open ReLUTypicalResidual ReLUUniformTracking ReLUTargetModes ReLUTubeMeasure
 
+/-- One integrable cap on initial samples controls all grid entries, current
+gates and observation times on the localized prefix. Its unconditional mean
+is quadratic in the inverse root width. -/
+theorem prefix_majorant {N : ℕ} [NeZero N] (hn : 3≤N) (ho : Odd N) (β H : ℝ) (_hH : 0≤H) (q : Bool) :
+    let y := target N β
+    let τ := SmoothBias.rate q
+    ∃ D : ℝ, 0≤D ∧ ∀ᶠ L : ℕ in atTop, ∃ cap : Sample L→ℝ,
+      (∀ z, 0≤cap z) ∧ Integrable cap (law L) ∧ (∫ z, cap z ∂law L) ≤ D*(physicalScale L)^2 ∧
+      (∀ z, |τ| *CircleSmoothStatic.empirical (doubleCost (circleInput N) (radius y L)) z ≤ cap z) ∧
+      ∀ Z : Trajectories L, Physical y Z → ∀ z∈typicalSet y L, ∀ t∈Icc 0 H,
+      ∀ g : Fin N→Fin (L+L)→ℝ, gridGates (Z q z t) g → ∀ u v : Fin N,
+      |gridError u v τ (radius y L) (initial z) (Z q z t) g|≤cap z := by
+  intro y τ
+  obtain ⟨A,C,hA,hC,b⟩ := physical_path (N:=N) τ
+  let U := H*(sqrt N*initialSize y)
+  have RR : 0<radiusFactor y := by unfold radiusFactor;exact div_pos (by have := norm_nonneg (rmsCoordinates (-y));unfold initialSize;positivity) (contraction_pos (N:=N) (by omega))
+  obtain ⟨D,δ,hδ,mean⟩ := envelope_mean (C:=C) ho RR τ U
+  have kick := scale_limits
+  have ne : ∀ᶠ L in atTop, |physicalScale L| *A*U ≤ 1/2 := by
+    have l := (kick.2.1.abs.mul_const A).mul_const U
+    exact l.eventually_le_const (by norm_num)
+  refine ⟨max D 0,le_max_right _ _,?_⟩
+  filter_upwards [eventually_gt_atTop (0:ℕ),kick.1,kick.2.1.eventually_le_const hδ,ne,
+    typical_localization hn ho y,raw_bounds hn ho β] with L hL hp sm small loc raw
+  have eq : radius y L=radiusFactor y*physicalScale L := by rw [radius,←width_scale,CircleStrataDynamics.widthScale,one_div,div_eq_mul_inv]
+  have hρ : 0≤radius y L := by rw [eq];positivity
+  let f := envelope N C τ U (physicalScale L) (radius y L)
+  have fi : Integrable f gaussianParam := envelope_integrable ..
+  refine ⟨CircleSmoothStatic.empirical f, fun z => mul_nonneg (by positivity) (Finset.sum_nonneg
+    (fun j _ => envelope_nonneg N hC hρ τ U _ (z j))), CircleSmoothStatic.empirical_integrable gaussianParam fi, ?_, ?_,?_⟩
+  · change (∫ z, CircleSmoothStatic.empirical f z ∂CircleSmoothStatic.draws gaussianParam L) ≤ _
+    rw [CircleSmoothStatic.empirical_mean gaussianParam hL fi]
+    dsimp only [f]
+    rw [eq]
+    exact (mean _ ⟨hp,sm⟩).trans (mul_le_mul_of_nonneg_right (le_max_left _ _) (sq_nonneg _))
+  · intro z
+    change |τ| *((L:ℝ)⁻¹*∑ j,doubleCost (circleInput N) (radius y L) (z j))≤(L:ℝ)⁻¹*∑ j,f (z j)
+    rw [mul_left_comm,Finset.mul_sum]
+    apply mul_le_mul_of_nonneg_left (Finset.sum_le_sum (fun j _ => ?_)) (by positivity)
+    dsimp only [f,envelope]
+    have hs := positiveSingle (circleInput N) (radius y L) (z j)
+    have hd := positiveDouble (circleInput N) (radius y L) (z j)
+    have w : 0≤C*(physicalScale L)^2*U^2*(weight (z j))^4 := by positivity
+    have a : 0≤2*(1+|τ|)*(2*radius y L+(radius y L)^2)*singleCost (circleInput N) (radius y L) (z j) := by positivity
+    linarith only [w,a,mul_nonneg (abs_nonneg τ) hd]
+  · intro Z P z hz t tt g gz u v
+    have F := P.flow q z t tt.1
+    rw [width_scale] at F
+    have I := P.initial q z
+    rw [←I]
+    apply b hL F I tt.1 hρ _ _ small _ gz
+    · exact (loc Z P z hz q t tt.1).tube
+    · unfold residualArea
+      have cr : ContinuousOn (fun s => residual (circleInput N) y (physicalScale L) (Z q z s)) (uIcc 0 t) :=
+        continuousOn_pi.mpr (fun l => (residual_ac F l).continuousOn)
+      have bound := intervalIntegral.integral_mono_on (μ:=volume) tt.1 cr.norm.intervalIntegrable
+        (intervalIntegrable_const (c:=sqrt N*initialSize y)) (fun s h => by
+          have a := (raw Z P z hz q s h.1).1
+          rw [←width_scale];exact a)
+      rw [intervalIntegral.integral_const,sub_zero,smul_eq_mul] at bound
+      exact bound.trans (mul_le_mul_of_nonneg_right tt.2 (mul_nonneg (sqrt_nonneg _) (norm_nonneg _)))
+
 /-- Uniform expected entrywise remainder on the genuine common localization
 event for physical gradient flow, for every sample-measurable gate selection
 obeying the live grid constraint almost surely. -/
