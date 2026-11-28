@@ -36,6 +36,23 @@ CAPSTONES = {
         "MirrorParity.compact_flow_quadratic",
     ),
     "CounterexampleFlow": ("CircleFiniteWidth.Counterexample.actual_endpoint_infinite",),
+    "HeadlineSmooth": (
+        "CircleFiniteWidth.HeadlineSmooth.smooth_law",
+        "CircleFiniteWidth.HeadlineSmooth.frozen_law",
+        "CircleFiniteWidth.HeadlineSmooth.frozen_every_seed",
+        "CircleFiniteWidth.HeadlineSmooth.sharpness",
+        "CircleFiniteWidth.HeadlineSmooth.physical",
+        "CircleFiniteWidth.HeadlineSmooth.gap_of_positiveGram",
+    ),
+    "StrataEndpoint": (
+        "CircleStrataEndpoint.live_clarke_endpoint",
+        "CircleStrataEndpoint.frozen_clarke_endpoint",
+    ),
+    "StrataEndpointAudit": (
+        "CircleStrataEndpointAudit.live_radius_mean",
+        "CircleStrataEndpointAudit.measurable_endpoints",
+        "CircleStrataEndpointAudit.exists_borel_live",
+    ),
     "ClarkeKink": (
         "CircleKink.sliding_integral",
         "CircleKink.oriented_gaussian_weight",
