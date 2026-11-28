@@ -51,7 +51,14 @@ CAPSTONES = {
     "StrataEndpointAudit": (
         "CircleStrataEndpointAudit.live_radius_mean",
         "CircleStrataEndpointAudit.measurable_endpoints",
-        "CircleStrataEndpointAudit.exists_borel_live",
+        "CircleStrataEndpointAudit.exists_borel_endpoint_map",
+        "CircleStrataEndpointAudit.uniform_circle_readout",
+        "CircleStrataEndpointAudit.frozen_clarke_singleton",
+        "CircleStrataEndpointAudit.euclidean_radius",
+    ),
+    "StrataFlowExistence": (
+        "CircleStrataFlowExistence.exists_borel_global_clarke_flow",
+        "CircleStrataFlowExistence.exists_borel_live",
     ),
     "ClarkeKink": (
         "CircleKink.sliding_integral",
