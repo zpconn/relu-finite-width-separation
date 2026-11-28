@@ -75,4 +75,61 @@ theorem prefix_primitive {N a b c C : ℝ} (f : PathFamily N a b c C) {T : ℝ} 
   change (∫ t in (0:ℝ)..T,F t)=_ at P
   simpa only [prefixLabel,idn,u,s,h] using P
 
+open ReLUTubeMeasure CircleFiniteMesh
+
+theorem prefixLabel_meas {N a b c C : ℝ} (f : PathFamily N a b c C) {T : ℝ} (ht : 0≤T) :
+    Measurable (prefixLabel f T) := by
+  change Measurable (fun z => ∫ t in (0:ℝ)..T, pathLabel f t z)
+  simp_rw [intervalIntegral.integral_of_le ht]
+  exact (pathLabel_meas f).stronglyMeasurable.integral_prod_left.measurable
+
+private theorem prefix_joint {N a b c C T : ℝ} (f : PathFamily N a b c C) (ha : 0<a) (hb : 0<b) :
+    Integrable (Function.uncurry (pathLabel f)) ((volume.restrict (Ioc 0 T)).prod volume) :=
+  (pathLabel_integrable f ha hb).mono_measure (Measure.prod_mono (Measure.restrict_mono_set volume Ioc_subset_Ioi_self) le_rfl)
+
+theorem prefixLabel_integrable {N a b c C : ℝ} (f : PathFamily N a b c C) (ha : 0<a) (hb : 0<b) {T : ℝ} (ht : 0≤T) :
+    Integrable (prefixLabel f T) := by
+  change Integrable (fun z => ∫ t in (0:ℝ)..T, pathLabel f t z)
+  simp_rw [intervalIntegral.integral_of_le ht]
+  exact (prefix_joint f ha hb).integral_prod_right
+
+theorem prefixLabel_value {N a b c C : ℝ} (f : PathFamily N a b c C) (ha : 0<a) (hb : 0<b) {T : ℝ} (ht : 0≤T) :
+    (∫ z, prefixLabel f T z) =
+      ∫ t in (0:ℝ)..T, projected (C*decay b t) (selfVelocity N a b c t) (f.gp t) (f.gm t) := by
+  change (∫ z, ∫ t in (0:ℝ)..T, pathLabel f t z)=_
+  simp_rw [intervalIntegral.integral_of_le ht]
+  rw [(integral_integral_swap (prefix_joint f ha hb)).symm]
+  exact setIntegral_congr_fun measurableSet_Ioc (fun t h => fluxLabel_integral (tube_on_finite f h.1.le) _ _)
+
+theorem prefix_mean_tendsto {N a b c C : ℝ} (f : PathFamily N a b c C) (ha : 0<a) (hb : 0<b) :
+    Tendsto (fun T => ∫ z, prefixLabel f T z) atTop (𝓝 (∫ z, terminalLabel f z)) := by
+  rw [terminalLabel_value f ha hb]
+  apply (intervalIntegral_tendsto_integral_Ioi 0 (timeFlux_int f ha hb) (b:=id) tendsto_id).congr'
+  filter_upwards [eventually_ge_atTop (0:ℝ)] with T hT using (prefixLabel_value f ha hb hT).symm
+
+theorem prefix_mark_tendsto {N a b c : ℝ} {C : Bool → ℝ} (f : (d : Bool) → PathFamily N a b c (C d))
+    (ha : 0<a) (hb : 0<b) {τ : ℝ} (ht : 0<τ) :
+    Tendsto (fun T : ℝ => density 0*(∫ p, markFlux τ (fun d => prefixLabel (f d) T) p ∂limitingMarks))
+      atTop (𝓝 (density 0*(∫ p, markFlux τ (fun d => terminalLabel (f d)) p ∂limitingMarks))) := by
+  rw [markFlux_integral (F:=fun d => terminalLabel (f d)) τ ht (fun _ => terminalLabel_meas _) (fun _ => terminalLabel_integrable _ ha hb)]
+  apply (((prefix_mean_tendsto (f false) ha hb).add (prefix_mean_tendsto (f true) ha hb)).const_mul (τ^2/(2*π))).congr'
+  filter_upwards [eventually_ge_atTop (0:ℝ)] with T hT using
+    (markFlux_integral (F:=fun d => prefixLabel (f d) T) τ ht (fun _ => prefixLabel_meas _ hT) (fun _ => prefixLabel_integrable _ ha hb hT)).symm
+
+theorem mixed_prefix_limit {n : ℕ} {τ : ℝ} (ht : 0<τ) (p : MeshPaths n τ)
+    (ha : 0<rate0 n τ) (hb : 0<rate1 n τ) :
+    Tendsto (fun T : ℝ => (2+τ)/(π*π*rate0 n τ)*
+      (∑ i, density 0*(∫ m, markFlux τ (fun o => prefixLabel (p i o) T) m ∂limitingMarks)))
+      atTop (𝓝 (physicalCoefficient p)) := by
+  rw [←mixed_terminal_coefficient ht p ha hb]
+  exact (tendsto_finsetSum Finset.univ fun i _ => prefix_mark_tendsto (p i) ha hb ht).const_mul _
+
+theorem constant_prefix_limit {n : ℕ} {τ : ℝ} (hn : 0<n) (ht : 0<τ)
+    (p : CircleConstKappa.Mesh n τ) (ha : 0<rate0 n τ) (hb : 0<rate1 n τ) :
+    Tendsto (fun T : ℝ => (CircleSpectrum.k0 τ/rate0 n τ)*n*
+      (∑ i, density 0*(∫ m, markFlux τ (fun o => prefixLabel (p i o) T) m ∂limitingMarks)))
+      atTop (𝓝 (CircleConstKappa.single n τ)) := by
+  rw [←constant_terminal_coefficient hn ht p ha hb]
+  exact (tendsto_finsetSum Finset.univ fun i _ => prefix_mark_tendsto (C:=fun _ => 0) (p i) ha hb ht).const_mul _
+
 end CircleFiniteWidth.ReLUGaussianFlux

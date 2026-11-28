@@ -1,6 +1,7 @@
 module
 public import ReLUPreReleaseFaces
 public import ReLUPhysicalMarks
+public import ReLUFaceExistence
 import all ReLUFaceWeights
 import all CircleEscape
 import all MirrorParity
@@ -126,5 +127,101 @@ theorem population_cancellation (X : Family) (H : Solves X) (d : Bool)
          _ = _ := by simp only [anti,Finset.sum_neg_distrib]
   change ∑ i,J i=0
   linarith
+
+
+private theorem r_bound (i : Fin 3) {t : ℝ} (ht : 0≤t) : |r i t| ≤ 2 := by
+  have a0 : 0≤a := by have := N3RateData.slow_bounds.1;unfold a;linarith
+  have b0 : 0≤b := by have := N3RateData.slow_bounds.2.2.1;unfold b;linarith
+  have ea : exp (-a*t)≤1 := exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr a0) ht)
+  have eb : exp (-b*t)≤1 := exp_le_one_iff.mpr (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr b0) ht)
+  have cd : |(circleGrid 3 i).1| ≤ 1 := abs_le.mpr ⟨neg_one_le_cos _,cos_le_one _⟩
+  unfold r ReLUResonance.modes
+  have h := abs_sub_le (-exp (-a*t)) 0 (exp (-b*t)*(circleGrid 3 i).1)
+  simp only [sub_zero,zero_sub,abs_neg,abs_mul,abs_of_pos (exp_pos _)] at h
+  linarith [mul_le_mul eb cd (abs_nonneg _) zero_le_one]
+
+private theorem signs (d : Bool) : |sg d|=1 := by cases d <;> norm_num [sg]
+
+/-- Existence of a Borel pre-release population family with a common
+time Lipschitz bound. Its normal label uses the actual slow layer rate. -/
+theorem exists_population : ∃ X : Family, Solves X ∧
+    (∀ i d, Measurable (Function.uncurry (X i d))) ∧
+    ∀ i d p, LipschitzWith 1 (X i d p) := by
+  classical
+  have ex (i k : Fin 3) (d : Bool) := ReLUFaceExistence.exists_characteristics (left k d) (right i k d)
+    (by unfold left r ReLUResonance.modes;fun_prop) (by unfold right r ReLUResonance.modes;fun_prop)
+    1 le_rfl (by
+      intro t ht;rw [left,abs_mul,signs,one_mul,abs_div];norm_num
+      linarith [r_bound k ht]) (by
+      intro t ht;rw [right,abs_mul,signs,one_mul]
+      have H := abs_sub_le (r k t/6) 0 (r i t/3)
+      norm_num [abs_div] at H
+      norm_num;linarith [r_bound k ht,r_bound i ht])
+  choose Y G mY _ lip start _ path using ex
+  let X : Family := fun i d p t => Y i (offNode i p) d (label p) t
+  refine ⟨X,⟨fun i d p => start i _ d _,fun i d p t ht =>
+    of_characteristic (path i _ d _) le_rfl ht.1⟩,?_,fun i d p => lip i _ d _⟩
+  intro i d
+  have ml : Measurable label := by unfold label;fun_prop
+  have m (k : Fin 3) : Measurable (fun x : Marks × ℝ => Y i k d (label x.1) x.2) :=
+    (mY i k d).comp ((ml.comp measurable_fst).prodMk measurable_snd)
+  have ms : MeasurableSet {x : Marks × ℝ | 0<x.1.1.2} := measurableSet_lt measurable_const (by fun_prop)
+  convert (m (neighbor i true)).ite ms (m (neighbor i false)) using 1
+  · ext x
+    by_cases hz : 0<x.1.1.2 <;> simp [X,Function.uncurry,offNode,hz]
+  · infer_instance
+
+
+theorem dot_nodes (i j : Fin 3) :
+    MirrorParity.dot (circleGrid 3 i) (circleGrid 3 j) = if i=j then 1 else -(1:ℝ)/2 := by
+  simp only [node_eq]
+  fin_cases i <;> fin_cases j <;> norm_num [node,MirrorParity.dot] <;> nlinarith [sq_sqrt (by norm_num : (0:ℝ)≤3)]
+
+def singleGate (i k : Fin 3) (g : ℝ) (j : Fin 3) := if j=i then g else if j=k then 1 else 0
+
+/-- Unscaled two-row projection of a single neuron's normalized hidden Gram. -/
+def rowAction (g u : Fin 3 → ℝ) (j : Fin 3) := (∑ l,
+  g j*g l*MirrorParity.dot (circleGrid 3 j) (circleGrid 3 l)*u l)/3
+
+theorem single_row_difference (i k : Fin 3) (ik : i≠k) (h g : ℝ) (u : Fin 3 → ℝ) :
+    let F := fun x => rowAction (singleGate i k x) u 1-rowAction (singleGate i k x) u 2
+    F g-F h=rowChange i k (u i) (u k) h g := by
+  intro F
+  fin_cases i <;> fin_cases k <;> simp_all [F,rowAction,singleGate,Fin.sum_univ_three,dot_nodes,rowChange,v] <;> ring
+
+/-- Measurability of the unique integrated primitive in the microscopic
+marks follows from the Borel selector on paths and the explicit time weight. -/
+theorem response_measurable (X : Family) (hm : ∀ i d, Measurable (Function.uncurry (X i d)))
+    (i : Fin 3) (d : Bool) : Measurable (response X i d) := by
+  classical
+  have tpos : 0 ≤ T := (ReLUResonance.time_pos ReLUResonance.rate_orders.1).le
+  have mWeighted (F : Marks → ℝ → ℝ) (mF : Measurable (Function.uncurry F)) :
+      Measurable (fun p => weighted (F p)) := by
+    have hc : ContDiff ℝ 1 W := by unfold W; fun_prop
+    have m (t : ℝ) : Measurable (fun p => F p t) := mF.comp (measurable_id.prodMk measurable_const)
+    have mi : Measurable (fun p => ∫ t in (0:ℝ)..T,deriv W t*F p t) := by
+      rw [show (fun p => ∫ t in (0:ℝ)..T,deriv W t*F p t) = fun p =>
+          ∫ t in Ioc 0 T, deriv W t*F p t by simp only [intervalIntegral.integral_of_le tpos]]
+      exact ((hc.continuous_deriv_one.measurable.comp measurable_snd).mul mF).stronglyMeasurable.integral_prod_right'.measurable
+    exact (((m T).const_mul _).sub ((m 0).const_mul _)).sub mi
+  have mi : Measurable initGate := Measurable.ite (measurableSet_lt measurable_const measurable_snd) measurable_const measurable_const
+  have mp := mWeighted (X i d) (hm i d)
+  have mm := mWeighted (fun p t => max (X i d p t) 0) ((hm i d).max measurable_const)
+  have kmeas (k : Fin 3) : Measurable (fun p => branch i k d (initGate p) (X i d p)) := by
+    have bb : Measurable (fun p => ∫ t in 0..T,W t*base i k d (initGate p) t) := by
+      simp only [intervalIntegral.integral_of_le tpos]
+      apply StronglyMeasurable.measurable
+      apply StronglyMeasurable.integral_prod_right' (ν:=volume.restrict (Ioc 0 T))
+        (f:=fun x : Marks × ℝ => W x.2*base i k d (initGate x.1) x.2)
+      apply Measurable.stronglyMeasurable
+      change Measurable (fun x : Marks × ℝ => W x.2*(sg d*(r k x.2/6-initGate x.1*r i x.2/3)))
+      have ms (j : Fin 3) : Continuous (r j) := by unfold r ReLUResonance.modes;fun_prop
+      have mw : Continuous W := by unfold W;fun_prop
+      fun_prop
+    exact (((mm.sub (mi.mul bb)).const_mul _).add ((mp.sub bb).const_mul _))
+  have mpos : MeasurableSet {p : Marks | 0<p.1.2} := measurableSet_lt measurable_const (by fun_prop)
+  convert (kmeas (neighbor i true)).ite mpos (kmeas (neighbor i false)) using 1
+  · ext p; by_cases hz : 0<p.1.2 <;> simp [response,offNode,hz]
+  · infer_instance
 
 end CircleFiniteWidth.ReLUPreReleaseFaces

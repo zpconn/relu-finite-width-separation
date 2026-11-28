@@ -136,7 +136,7 @@ theorem kick_zero : Tendsto ReLUResonanceProbability.kick atTop (𝓝 0) := by
 provides the two localized monotone zeros. A coincidence anywhere in this
 fixed neighborhood forces a second-order physical residual difference. -/
 theorem physical_root_control {i l : Fin 3} (hres : ReLUResonanceRelease.Resonant i l) :
-    ∃ d>0, ∀ η>0, ∃ D : ℝ, ∀ᶠ L : ℕ in atTop, ∃ G : Set (Sample L), MeasurableSet G ∧
+    ∃ d>0, d<T ∧ ∀ η>0, ∃ D : ℝ, ∀ᶠ L : ℕ in atTop, ∃ G : Set (Sample L), MeasurableSet G ∧
       (law L).real Gᶜ ≤ η ∧ ∀ (Z : Trajectories L), Physical target Z → ∀ z∈G,
       let I := Icc (T-d) (T+d)
       let ε := ReLUResonanceProbability.kick L
@@ -145,7 +145,7 @@ theorem physical_root_control {i l : Fin 3} (hres : ReLUResonanceRelease.Resonan
       valid (nodeEval l) ∧ valid (otherEval i l) ∧
       (z∈rootEvent d i l Z → |proj (rgrid Z z T)/ε| ≤ D*ε) := by
   obtain ⟨d,c,hd,hc,htlo,hpop⟩ := population_window rate_orders.1
-  refine ⟨d,hd,?_⟩
+  refine ⟨d,hd,by linarith only [htlo],?_⟩
   intro η hη
   obtain ⟨M,hM⟩ := ReLUUniformTracking.tight (by decide : 3≤3) (by decide : Odd 3) target hη
   let K := max ‖nodeEval l‖ (max ‖otherEval i l‖ ‖proj‖)
@@ -210,7 +210,7 @@ theorem roots_separate_of_prerelease {i l : Fin 3} (hres : ReLUResonanceRelease.
     ∃ d>0, ∀ Z : (L : ℕ) → Trajectories L, (∀ L, Physical target (Z L)) →
       (∀δ>0, Tendsto (fun L => (law L).real {z | δ < |fluctuationError (Z L) z|}) atTop (𝓝 0)) →
       Tendsto (fun L => (law L).real (rootEvent d i l (Z L))) atTop (𝓝 0) := by
-  obtain ⟨d,hd,control⟩ := physical_root_control hres
+  obtain ⟨d,hd,_,control⟩ := physical_root_control hres
   refine ⟨d,hd,?_⟩
   intro Z hZ hE
   rw [Metric.tendsto_nhds]

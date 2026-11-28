@@ -23,7 +23,7 @@ def Selected {N : ℕ} {τ : ℝ} (f : MeshPaths N τ) : Prop :=
   ∀ (i : Fin N) (d : Bool), N=3 → τ=1/2 → speed N i d=0 →
     ∀ t, zeroTime (rate0 N τ) (rate1 N τ)<t → ∀ z, (f i d).xm z t≠0
 
-private theorem rates_pos {N : ℕ} (hn : 3≤N) (ho : Odd N) {τ : ℝ} (ht : τ=1/2 ∨ τ=2) :
+theorem rates_pos {N : ℕ} (hn : 3≤N) (ho : Odd N) {τ : ℝ} (ht : τ=1/2 ∨ τ=2) :
     0<rate0 N τ ∧ 0<rate1 N τ := by
   by_cases h : 5≤N
   · obtain ⟨s,f⟩ := rate_order h ho

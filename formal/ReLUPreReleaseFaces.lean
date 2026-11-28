@@ -3,6 +3,7 @@ public import ReLUFaceWindows
 public import ReLUResonance
 import all ReLUResonance
 import all N3RateData
+import all ReLUFaceStability
 import all ThroughSelection
 import Mathlib.Tactic
 
@@ -154,5 +155,34 @@ theorem primitive_pointwise (i k : Fin 3) (d : Bool) (ri rk h g xdot pdot : ℝ)
       -v i*sg d*(pdot-h*(sg d*(rk/6-h*ri/3)))+
         v k*sg d/2*(xdot-sg d*(rk/6-h*ri/3)) := by
   subst pdot;subst xdot;cases d <;> simp [rowChange,sg] <;> ring
+
+
+/-- Stability of each individual projected finite-horizon branch primitive
+for an arbitrary sequence of interacting approximants at a fixed nonzero
+mark. The error bound is a normal-velocity discrepancy. -/
+theorem branch_convergence (i k : Fin 3) (ik : i≠k) (d : Bool) (h : ℝ)
+    {X : ℕ → ℝ → ℝ} {Y : ℝ → ℝ} {E : ℕ → ℝ} {ζ M : ℝ}
+    (hz : ζ≠0) (y0 : Y 0=ζ) (x0 : Tendsto (fun n => X n 0) atTop (𝓝 ζ))
+    (x : ∀ n, Window (left k d) (right i k d) (X n) 0 T (E n))
+    (y : Window (left k d) (right i k d) Y 0 T 0)
+    (e : ∀ n,0≤E n) (he : Tendsto E atTop (𝓝 0))
+    (bound : ∀ n t, t ∈ Icc 0 T → |X n t|≤M) :
+    Tendsto (fun n => branch i k d h (X n)) atTop (𝓝 (branch i k d h Y)) := by
+  have hT : 0≤T := (time_pos rate_orders.1).le
+  have hw : ContDiff ℝ 1 W := by unfold W;fun_prop
+  have lim (t : ℝ) (ht : t ∈ Icc 0 T) : Tendsto (fun n => X n t) atTop (𝓝 (Y t)) := by
+    exact regular_convergence ht.1 (by unfold left r modes; fun_prop) (by unfold right r modes; fun_prop)
+      (y0 ▸ regular i k ik d hz ht.2) (fun n => (x n).restrict le_rfl ht.1 ht.2)
+      (y.restrict le_rfl ht.1 ht.2) e he (by rwa [y0])
+  have w (f : ℝ→ℝ) (hf : AbsolutelyContinuousOnInterval f 0 T) := weighted_eq f hf
+  have pair := weighted_primitives hT hw.contDiffOn.absolutelyContinuousOnInterval
+    (fun n => (x n).ac) y.ac bound lim
+  have h1 : Tendsto (fun n => weighted (X n)) atTop (𝓝 (weighted Y)) := by
+    simpa only [w _ y.ac,w _ (x _).ac] using pair.1
+  have h2 : Tendsto (fun n => weighted (fun t => max (X n t) 0)) atTop
+      (𝓝 (weighted (fun t => max (Y t) 0))) := by
+    simpa only [w _ (CircleReLUFaceStability.pos_ac y.ac),w _ (CircleReLUFaceStability.pos_ac (x _).ac)] using pair.2
+  unfold branch
+  exact ((h2.sub_const _).const_mul _).add ((h1.sub_const _).const_mul _)
 
 end CircleFiniteWidth.ReLUPreReleaseFaces
