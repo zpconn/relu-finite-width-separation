@@ -1,10 +1,13 @@
-import Mathlib.MeasureTheory.Function.L2Space
-import Mathlib.Analysis.SpecialFunctions.Exp
+module
+
+public import Mathlib.MeasureTheory.Function.L2Space
+public import Mathlib.Analysis.SpecialFunctions.Exp
 import Mathlib.Tactic
 
 /-! Integrating errors on the exceptional initialization event of the
 mirrored network. The bounds use the true second moment over all seeds. -/
 
+public section
 open MeasureTheory Set
 noncomputable section
 
@@ -107,12 +110,12 @@ theorem polynomial_endpoint {D : Ω → ℝ} (hD : MemLp D 2 μ) {A : Set Ω}
 signed error by the retained probability gives the conditional slope error.
 The premise bounds the restricted error after centering at the population
 slope. -/
-theorem conditional_bias {D : Ω → ℝ} (hD : Integrable D μ) {G : Set Ω}
+theorem conditional_bias {D : Ω → ℝ} {G : Set Ω} (hD : IntegrableOn D G μ)
     {c H m : ℝ} (hprob : 1/2 ≤ μ.real G)
     (herr : |∫ ω in G, D ω-c ∂μ| ≤ H/m) :
     |(∫ ω in G, D ω ∂μ)/(μ.real G)-c| ≤ 2*H/m := by
   have hg : 0 < μ.real G := by linarith
-  rw [integral_sub hD.integrableOn (integrable_const _), setIntegral_const, smul_eq_mul] at herr
+  rw [integral_sub hD (integrable_const _), setIntegral_const, smul_eq_mul] at herr
   rw [div_sub' hg.ne', abs_div, abs_of_pos hg, div_le_iff₀ hg]
   have hH : 0 ≤ H/m := (abs_nonneg _).trans herr
   calc
