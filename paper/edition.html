@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>@@TITLE@@</title>
@@ -15,7 +16,7 @@
     <summary>Contents</summary>
     <nav aria-label="Paper contents"><ol>@@CONTENTS@@</ol></nav>
   </details>
-  <div class="editions"><a href="paper.pdf">Read PDF</a><a href="REPRODUCE.md">Reproduce</a></div>
+  <div class="editions"><a href="paper.pdf">Read PDF</a><a href="paper-reader.md">GitHub reader</a><a href="../experiments/REPRODUCE.md">Reproduce</a></div>
 </aside>
 <main><article>@@TEXT@@</article></main>
 </div>

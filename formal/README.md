@@ -1,6 +1,6 @@
 # Lean proofs of the finite-width separation
 
-The complete paper was checked from source commit `8774aedb490d70197c54f84058ae6f4cc7a4d7a1` with Lean 4.35.0. Both the standard and paranoid kernels accepted the same 775,217,211-byte proof export. The audit covers every local Lean source and its pinned predecessor imports. [Full receipt](verification-1b/receipt.json) · [Declaration and axiom inventory](verification-1b/declarations.tsv) · [Standard kernel](verification-1b/leanchecker.log) · [Paranoid kernel](verification-1b/leanchecker-paranoid.log)
+The three paper theorems were verified from proof-source commit `8774aedb490d70197c54f84058ae6f4cc7a4d7a1` with Lean 4.35.0. Both the standard and paranoid kernels accepted the same 775,217,211-byte proof export. The audit covers every local Lean source and its pinned predecessor imports. [Full receipt](verification-1b/receipt.json) · [Declaration and axiom inventory](verification-1b/declarations.tsv) · [Standard kernel](verification-1b/leanchecker.log) · [Paranoid kernel](verification-1b/leanchecker-paranoid.log)
 
 | Source | Modules | Safe declarations | Theorems |
 |---|---:|---:|---:|
@@ -16,16 +16,20 @@ The complete inventory contains zero unsafe declarations. All proofs use only `p
 | Exported proofs | `9c797b620ba8b2c378cd194e5804be19c32a444c8571cb7abedeb0ed022bcf9b` |
 | Declaration inventory | `a0ca9716069eeb6c7cfd52bf820e6432e596c669b801d991d1a7e701b379155b` |
 
-`CircleFiniteWidth.HeadlineReLU.coupled_law` collects the two physical endpoint laws, strict positivity, both coefficient limits and the constant target's sliding witness. Its `mixed_endpoint` and `constant_endpoint` specializations expose the finite-network shortfall directly. `separation` proves that the shortfall times physical width tends to positive infinity. `coefficient_limits` and `pure_sliding` expose the normalized limits, certified enclosures and squared-gate identity. The smooth and frozen statements and their earlier replay are documented below. [Moving-gate endpoint laws](HeadlineReLUComplete.lean) · [Coefficients and limits](HeadlineReLU.lean)
+`CircleFiniteWidth.HeadlineReLU.coupled_law` collects the two physical endpoint laws, strict positivity, both coefficient limits and the constant target's sliding witness. Its `mixed_endpoint` and `constant_endpoint` specializations expose the finite-network shortfall directly. `separation` proves that the shortfall times physical width tends to positive infinity. `coefficient_limits` and `pure_sliding` expose the normalized limits, certified enclosures and squared-gate identity. Theorem 1 is `CircleFiniteWidth.HeadlineSmooth.smooth_law` together with `frozen_law` and `sharpness`. The latter constructs the nonintegrable signed endpoint. [Moving-gate endpoint laws](HeadlineReLUComplete.lean) · [Coefficients and limits](HeadlineReLU.lean)
+
+## Find a theorem or a proof step
+
+The paper's audit table maps each hypothesis and conclusion to a Lean file, declaration and line. The reader's proof guide follows the dependency chain from complete finite networks to the two scalar limits. For an introduction to the observable and gate motion, start with the first-principles guide. [Statement audit](../paper/statement-audit.md) · [Proof guide](../docs/proof-guide.md) · [From first principles](../docs/from-first-principles.md)
 
 ## Reproduce the checks
 
-The build reuses the predecessor at commit `5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895`. In the shared workspace its formal source is `../white-box-undetectable-structure/release/layer-rate-bias/formal`, relative to the research repository. The Python utilities require Python 3.11 or later, Git and elan with Lean 4.35.0 installed. Set `CIRCLE_PREDECESSOR` to the root of a different checkout of that exact revision when needed. For a fresh installation, prepare the predecessor's pinned Mathlib and Lean cache in your private copy using the setup in its `formal/README.md`. [Numerical and dependency setup](../REPRODUCE-next.md)
+Run the formal commands below from the repository root. Install Python 3.11 or later, Git, elan and Lean 4.35.0. The predecessor revision is `5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895`. Set `CIRCLE_PREDECESSOR` to the absolute path of its checkout, which contains the predecessor's `formal/` and `layer-rates/` directories. The shared-workspace default is `../white-box-undetectable-structure/release/layer-rate-bias` relative to this repository. Prepare the predecessor's pinned Mathlib dependencies and tools as described in its formal setup guide. Numerical replay commands run separately in `experiments/`. [Pinned formal setup](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/README.md) · [Experiment replay](../experiments/REPRODUCE-next.md)
 
-From the current research repository root, compile any named module or test a scratch file with the same search path.
+For an incremental build of the headline statements, or to check a scratch file with the same import path, run
 
 ```sh
-python3 formal/build.py CounterRadial MirrorParity
+python3 formal/build.py HeadlineSmooth HeadlineReLUComplete
 python3 formal/build.py --check /tmp/scratch.lean
 ```
 
@@ -52,18 +56,18 @@ python3 formal/finite_certificate_sources.py --check
 ```
 
 
-## Original companion verification
-
-Both Lean kernels accepted the proof export from a clean checkout of `f7af390`. The rebuild covered all 66 local modules and 44 modules from the pinned predecessor. Their inventory contains 4,044 safe declarations, including 3,203 theorems. The local modules contribute 1,994 declarations and 1,461 theorems. The export uses only `propext`, `Quot.sound` and `Classical.choice`. [Verification receipt](verification/receipt.json) · [Declaration inventory](verification/declarations.tsv)
-
-The closed export contains 570,418,032 bytes and has SHA-256 `b4e1a041bf9fe1de1e2f3bb1e53eb92ad30319feca8bd60377d000f191c2344c`. With seven frontend workers and the two checker processes running concurrently, the full verification took 46 minutes 10 seconds. The standard checker took 23 minutes 2 seconds and the paranoid checker took 34 minutes 9 seconds. [Standard kernel log](verification/leanchecker.log) · [Paranoid kernel log](verification/leanchecker-paranoid.log)
-
-## Gate 1A
+## Earlier replay of the smooth and frozen laws
 
 Both kernels verified `HeadlineSmooth` and `StrataEndpointAudit` from a clean checkout of `f258adf`. Their combined dependency closure contains 3,845 safe declarations across 99 modules, including 3,115 theorems. The checker accepted the three standard axioms listed above. The proof export has SHA-256 `40353343abc2431984b4e9e97f16a0a468cfd8374e9506f2ab954a5509306556` and the receipt has SHA-256 `a16f5d5363bca3911cbe9513e7898f1f9a29087897bf63040cf1e175a19b81b1`. [Gate receipt](verification-1a/receipt.json) · [Declaration inventory](verification-1a/declarations.tsv)
 
-`CircleFiniteWidth.HeadlineSmooth.smooth_law` bounds the mirrored shortfall for bounded-derivative C³ activations with a positive population Gram through an exponential time window and at the endpoint conditional on a common interpolation event. `frozen_law` also covers the unconditional frozen endpoint. `sharpness` proves failure of endpoint integrability for an explicit bounded smooth activation. `CircleStrataEndpoint.live_clarke_endpoint` and `frozen_clarke_endpoint` bound path length and the terminal readout for every global Clarke flow at fixed grid size. [Signed bias and sharpness](HeadlineSmooth.lean) · [Pathwise bounds](StrataEndpoint.lean) · [Borel endpoint maps](StrataEndpointAudit.lean)
+`CircleFiniteWidth.HeadlineSmooth.smooth_law` bounds the mirrored shortfall for bounded-derivative C³ activations with a positive population Gram through an exponential time window and at the endpoint conditional on a common high-probability event where both copies interpolate. `frozen_law` also covers the unconditional frozen endpoint. `sharpness` proves failure of endpoint integrability for an explicit bounded smooth activation. `CircleStrataEndpoint.live_clarke_endpoint` and `frozen_clarke_endpoint` bound path length and the terminal readout for every global Clarke flow at fixed grid size. [Signed bias and sharpness](HeadlineSmooth.lean) · [Pathwise bounds](StrataEndpoint.lean) · [Borel endpoint maps](StrataEndpointAudit.lean)
 
 ```sh
 python3 formal/verify.py --modules HeadlineSmooth StrataEndpointAudit --workers 7 --report /tmp/circle-gate-1a
 ```
+
+## Earlier replay of the scalar coefficient development
+
+Both Lean kernels accepted the proof export from a clean checkout of `f7af390`. The rebuild covered all 66 local modules and 44 modules from the pinned predecessor. Their inventory contains 4,044 safe declarations, including 3,203 theorems. The local modules contribute 1,994 declarations and 1,461 theorems. The export uses only `propext`, `Quot.sound` and `Classical.choice`. [Verification receipt](verification/receipt.json) · [Declaration inventory](verification/declarations.tsv)
+
+The closed export contains 570,418,032 bytes and has SHA-256 `b4e1a041bf9fe1de1e2f3bb1e53eb92ad30319feca8bd60377d000f191c2344c`. With seven frontend workers and the two checker processes running concurrently, the full verification took 46 minutes 10 seconds. The standard checker took 23 minutes 2 seconds and the paranoid checker took 34 minutes 9 seconds. [Standard kernel log](verification/leanchecker.log) · [Paranoid kernel log](verification/leanchecker-paranoid.log)

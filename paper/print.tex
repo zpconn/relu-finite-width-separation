@@ -1,0 +1,61 @@
+% Adapted from Zach Conn's layer-rate-bias preprint, commit 5f4f35d.
+% The predecessor's Apache License 2.0 is included as LICENSE.predecessor.
+\documentclass[a4paper,12pt,reqno,twoside]{amsart}
+\usepackage[left=33mm,right=33mm,top=29mm,bottom=28mm,headheight=13pt,headsep=13pt]{geometry}
+\usepackage[T1]{fontenc}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\usepackage{lmodern,microtype,amssymb,longtable,booktabs,array,calc,graphicx,float,color}
+\usepackage[unicode]{hyperref}
+\usepackage{bookmark}
+\definecolor{proofink}{rgb}{0.20,0.29,0.34}
+\hypersetup{colorlinks=true,linkcolor=proofink,citecolor=proofink,urlcolor=proofink,
+  pdftitle={$plain-title$},pdfauthor={$author$},pdfdisplaydoctitle=true,
+  bookmarksnumbered=true,bookmarksopen=true,bookmarksopenlevel=0,bookmarksdepth=2}
+\urlstyle{same}
+% Permit wrapped repository hashes and DOIs within bibliography URL text.
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\0\do\1\do\2\do\3\do\4\do\5\do\6\do\7\do\8\do\9\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\A\do\B\do\C\do\D\do\E\do\F\do\G\do\H\do\I\do\J\do\K\do\L\do\M\do\N\do\O\do\P\do\Q\do\R\do\S\do\T\do\U\do\V\do\W\do\X\do\Y\do\Z}
+\setcounter{secnumdepth}{2}
+\setlength{\parindent}{1.35em}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.16}
+\clubpenalty=8500 \widowpenalty=8500 \displaywidowpenalty=5000
+\linespread{1.10}
+\raggedbottom
+\theoremstyle{plain}
+\newtheorem{papertheorem}{Theorem}
+\newcommand{\checkstatement}[1]{\ifnum\value{papertheorem}=#1\relax\else
+  \PackageError{manuscript}{Unexpected theorem number; expected #1}{}\fi}
+\newcommand{\proofsources}[1]{{\normalfont\footnotesize\color{proofink}#1}}
+\newcommand{\locator}[1]{{\sffamily\scriptsize\color{proofink}(#1)}}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\pandocbounded}[1]{#1}
+$if(csl-refs)$
+$print-csl.tex()$
+$endif$
+\makeatletter
+\renewcommand{\@settitle}{\begin{center}\parbox{0.94\textwidth}{\centering
+  \normalfont\fontsize{21}{25}\selectfont\bfseries\@title\par}\end{center}}
+\makeatother
+\title[Moving ReLU gates and finite-width bias]{$title$}
+\author{$author$}
+\date{}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\begin{document}
+% Standalone pdfTeX embeds precisely the supplement shipped with this source.
+\immediate\pdfobj stream attr{/Type /EmbeddedFile /Subtype /application\string#2Fzip /Params << /Size $attachment-size$ >>} file {proof-sources.zip}
+\edef\embeddedstream{\the\pdflastobj\space 0 R}
+\immediate\pdfobj{<< /Type /Filespec /F (proof-sources.zip) /UF (proof-sources.zip)
+  /Desc (Lean proof sources, declaration ledger and verification records)
+  /EF << /F \embeddedstream >> >>}
+\edef\embeddedfile{\the\pdflastobj\space 0 R}
+\pdfnames{/EmbeddedFiles << /Names [(proof-sources.zip) \embeddedfile] >>}
+\begin{abstract}
+$abstract$
+\end{abstract}
+\maketitle
+\markboth{$author$}{Moving ReLU gates and finite-width bias}
+$body$
+\end{document}

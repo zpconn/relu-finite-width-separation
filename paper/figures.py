@@ -32,7 +32,7 @@ WIDTH = 7.15
 
 
 def table(path):
-    with (ROOT / path).open(newline="") as data:
+    with (ROOT / "experiments" / path).open(newline="") as data:
         return list(csv.DictReader(data))
 
 

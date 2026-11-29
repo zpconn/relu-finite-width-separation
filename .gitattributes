@@ -1,2 +1,6 @@
-# Archive digests cover the exact bytes emitted by the CSV writers.
+# Preserve the exact archive bytes used in solver and kernel receipts.
 *.csv -text
+*.npz binary
+*.pdf binary
+*.png binary
+*.zip binary

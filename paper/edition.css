@@ -23,7 +23,7 @@ nav li { margin: .44rem 0; }
 nav a { display: block; color: #3c5055; text-decoration: none; font-size: .85rem; line-height: 1.42; }
 nav a:hover, .editions a:hover { color: var(--link); text-decoration: underline; }
 .opening-links a + a { padding: .15rem 0 .15rem .65rem; font-size: .79rem; }
-.editions { display: flex; gap: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .79rem; }
+.editions { display: flex; flex-wrap: wrap; gap: .45rem .9rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .79rem; }
 main, article, section { min-width: 0; }
 h1, h2, h3, h4 { color: #182b31; text-wrap: balance; }
 h1 { font-weight: 500; font-size: clamp(2.3rem, 4.2vw, 3.9rem); line-height: 1.1; letter-spacing: -.035em; margin: 0 0 1.25rem; }
@@ -48,6 +48,7 @@ th { border-top: 1.5px solid var(--ink); border-bottom: 1px solid #86979b; text-
 td { border-bottom: 1px solid #dce3e2; }
 tbody tr:last-child td { border-bottom: 1px solid #86979b; }
 th:first-child, td:first-child { padding-left: .15rem; }
+.csl-entry { margin: .85rem 0; padding-left: 1.3rem; text-indent: -1.3rem; overflow-wrap: anywhere; }
 figure { margin: 1.5rem 0; }
 img { max-width: 100%; height: auto; display: block; margin: auto; }
 figcaption, caption { text-align: left; color: var(--muted); font: .86rem/1.45 var(--sans); margin: .55rem 0; }
