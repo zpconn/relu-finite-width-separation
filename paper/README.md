@@ -8,9 +8,9 @@ Zach Conn
 
 ## Read the paper
 
-The 36-page preprint places the main text and its three figures on pages 1–25, the references on pages 25–26, and the numerical methods and statement audit (with the Mathlib-only formalization certificate) on pages 27–36.
+The 34-page preprint places the main text (Sections 1–6) and its three figures on pages 1–22, the references on pages 23–24, and the numerical methods and statement audit (with the Mathlib-only formalization certificate) on pages 25–34.
 
-The [opening chapter](manuscript.md) defines the experiment and states Theorems 1–3. The [smooth and frozen argument](smooth-proof.md) establishes the inverse-width bound. The [moving-gate argument](relu-proof.md) identifies the leading endpoint correction, including the three-node release and the two grid limits. The [empirical study](empirical-study.md) compares that prediction with trained networks. The appendices give the [numerical methods](numerical-appendix.md) and a [declaration-by-declaration statement audit](statement-audit.md).
+The [opening chapter](manuscript.md) introduces the problem, gives the formal setup (Definitions 2.1–2.3), states Theorems 1–3, and establishes the population NTK benchmark (Proposition 3.1, Corollary 3.2). The [smooth and frozen argument](smooth-proof.md) proves Theorem 1 through Lemmas 4.1–4.2 and Propositions 4.3–4.5. The [moving-gate argument](relu-proof.md) proves Theorems 2 and 3 through Lemmas 5.1–5.3 and Propositions 5.4–5.7. The [empirical study](empirical-study.md) compares those predictions with trained networks. The appendices give the [numerical methods](numerical-appendix.md) and a [declaration-by-declaration statement audit](statement-audit.md).
 
 The PDF, GitHub reader and HTML edition use those same six chapters and the same BibTeX database. The [reference notes](references-check.md) identify the claim supported by each citation and its primary source. The HTML embeds its figures and mathematical rendering for reading from disk. Its source and data links resolve in a checkout.
 
@@ -37,8 +37,8 @@ The last command compiles the archive in a fresh directory with shell escape dis
 
 | Artifact | Release SHA-256 |
 |---|---|
-| PDF | `55936348e3a9a697b4f2e3313e14e09b187f091be86ca8f4ee90d8970857b85c` |
-| Standalone typesetting archive | `4805f4acd81b225a71a350fec03c54f7982dcee30071e3c0649d61d11d32f4ad` |
+| PDF | `67eed6c1be3cda6afce9b216a5d30a1b5e8458a419b91ced119d82ba1cbc0ff4` |
+| Standalone typesetting archive | `e985535168a8b67e0792d12bd399a2a4c88afedd9dcbea5a96be94b16f7c0f1a` |
 | Embedded proof and figure supplement | `5dc3d018d56bbfca89ad6b52e6982be32b5776bc46df4392ceae0603cef062e0` |
 
 ```sh

@@ -85,12 +85,16 @@ def source_notes(items):
     """Set a terminal group of provenance links in the predecessor's source-note style."""
     if not items or items[-1]["t"] != "Link":
         return items
-    i = len(items)-1
-    while (i >= 4 and items[i-1]["t"] == "Space" and items[i-2] == node("Str", "·")
-           and items[i-3]["t"] == "Space" and items[i-4]["t"] == "Link"):
+    i = len(items) - 1
+    while (i >= 4 and items[i-1]["t"] in ("Space", "SoftBreak") and items[i-2] == node("Str", "·")
+           and items[i-3]["t"] in ("Space", "SoftBreak") and items[i-4]["t"] == "Link"):
         i -= 4
-    if i >= 2 and items[i-1]["t"] == "Space" and (items[i-2]["t"] == "Str" and
-                                                    items[i-2]["c"].endswith((".", "?", "!"))):
+    if i == 0:
+        return [raw("RawInline", r"\proofsources{[")] + items + [raw("RawInline", "]}")]
+    if i >= 2 and items[i-1]["t"] in ("Space", "SoftBreak") and (
+        (items[i-2]["t"] == "Str" and items[i-2]["c"].endswith((".", "?", "!")))
+        or (items[i-2]["t"] == "Math" and items[i-2]["c"][0]["t"] == "DisplayMath")
+    ):
         return items[:i] + [raw("RawInline", r"\proofsources{[")] + items[i:] + [raw("RawInline", "]}")]
     return items
 
@@ -128,7 +132,7 @@ def transform_links(blocks, part, headers, revision):
                 value[1] = [raw("RawInline", break_identifier(label)), node("Space", []),
                             raw("RawInline", r"\locator{" + break_identifier(loc_file) + ":" + span + "}")]
         elif kind in ("Para", "Plain") and part != "statement-audit":
-            item["c"] = source_notes(linkify_mentions(value)) if kind == "Para" else linkify_mentions(value)
+            item["c"] = source_notes(linkify_mentions(value))
         elif kind == "Math" and value[0]["t"] == "DisplayMath":
             # Two independent limits in Theorem 3 share a display in Markdown.
             # Stack them on the narrower print measure without changing either.
@@ -176,6 +180,12 @@ def manuscript(pandoc, attachment_size, revision):
                 headers[part][original] = attr[0]
                 if part == "manuscript":
                     block["c"][0] -= 1
+            elif block["t"] == "Div":
+                attr = block["c"][0]
+                if attr[0]:
+                    original = attr[0]
+                    attr[0] = part + "--" + original
+                    headers[part][original] = attr[0]
     doc = docs["manuscript"]
     intro = doc["blocks"]
     title = intro.pop(0)["c"][2]

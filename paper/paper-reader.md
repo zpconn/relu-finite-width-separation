@@ -6,374 +6,429 @@
 
 **Abstract.** Two networks start from the same weights, train on the same data, and differ only in the learning rate of the hidden layer. How accurately does the infinite-width tangent kernel predict the difference between their means on the circle? On every fixed odd grid of at least three points, mirrored Gaussian initialization gives an $`O(1/m)`$ signed bias over exponentially long training windows for $`C^3`$ activations with bounded first three derivatives and positive definite population Grams. Globally freezing the ReLU gates gives the same bound at infinite time. Allowing those gates to move gives a strictly positive $`m^{-1/2}`$ correction at the endpoint, for both a constant target and a constant plus its first cosine harmonic. The result holds for every measurable selection of global Clarke flows. The constant target isolates sliding along an activation boundary. Adding the cosine changes how the coefficient scales with grid size. We prove all three results in Lean 4. On the three-point grid, a prespecified extrapolation from finite networks with up to 2,147,483,648 neurons gives 1.304832 for the mixed-target coefficient, compared with a face-integral calculation of 1.304715.
 
-**Contents** [The inverse-width law](#smooth-proof) · [The moving-gate coefficient](#relu-proof) · [Empirical study](#empirical-study) · [References](#references) · [Appendix A. Numerical methods and uncertainty](#numerical-appendix) · [Appendix B. Statement audit](#statement-audit) · [PDF](paper.pdf) · [Offline HTML](paper.html)
+**Contents** [Proof of Theorem 1: Smooth and frozen inverse-width laws](#smooth-proof) · [Proofs of Theorems 2 and 3: Moving ReLU gates](#relu-proof) · [Empirical study](#empirical-study) · [References](#references) · [Appendix A. Numerical methods and uncertainty](#numerical-appendix) · [Appendix B. Statement audit](#statement-audit) · [PDF](paper.pdf) · [Offline HTML](paper.html)
 
 <a id="manuscript--introduction"></a>
 
 ## Introduction
 
-Fitting a grid of points on the circle leaves room for different predictions on the arcs between them. One way to measure the difference is to train two copies of the same network, move the hidden weights twice as fast in one copy and half as fast in the other, then integrate each fitted function over the entire circle. Earlier work computed this difference for the population tangent kernel and compared its predictions with finite networks at a common training horizon ([Conn 2026](#ref-conn2026)). Here we ask how much the kernel overpredicts or underpredicts the two-rate difference after averaging over networks of width $`m`$.
+In the infinite-width Neural Tangent Kernel (NTK) limit ([Jacot et al. 2018](#ref-jacot2018)), gradient flow on squared loss reduces to lazy training around the initial linearization ([Chizat et al. 2019](#ref-chizat2019)). Systematic finite-width expansions—including the neural tangent hierarchy ([Huang and Yau 2020](#ref-huang2020)), Feynman-diagrammatic asymptotics ([Dyer and Gur-Ari 2020](#ref-dyer2020)), and effective field theories of wide networks ([Roberts et al. 2022](#ref-roberts2022))—treat finite-width corrections as analytic series in inverse width $`1/m`$. Antisymmetrical (mirrored) initialization ([Zhang et al. 2020](#ref-zhang2020)) eliminates the $`O(1)`$ initial-output fluctuation and cancels first-order kernel drift, so smooth activations obey an $`O(1/m)`$ signed bias law.
 
-There are two sources of error. Sampling finitely many initial neurons gives a random tangent kernel. Training then changes that kernel through the motion of those same neurons. A mirrored initialization cancels the initial output and lets us study both effects in a network whose weights still move. We compare a trainable model with fixed activation regions to one with moving regions. The two ReLU models agree at initialization, including their tangent kernels almost surely. Their expected endpoint predictions approach the common infinite-width reference at different rates.
+Earlier work introduced a paired hidden-layer learning-rate experiment on the unit circle, comparing two networks initialized from the same weights and trained at hidden rates $`\tau=1/2`$ and $`\tau=2`$ against the infinite-width tangent-kernel contrast ([Conn 2026](#ref-conn2026)). Here we establish a machine-checked mathematical separation on every fixed odd circle grid of size $`N\ge3`$: smooth $`C^3`$ activations with bounded derivatives and globally frozen-gate ReLU both obey $`O(1/m)`$ signed bias laws (with a bounded $`C^\infty`$ counterexample showing infinite-time conditioning is sharp for smooth networks), whereas live moving-gate ReLU breaks $`O(1/m)`$ unconditionally to a strictly positive $`\Theta(m^{-1/2})`$ endpoint bias across every measurable selection of global Clarke flows, with distinct large-grid scalings $`\Theta(N/\sqrt m)`$ versus $`\Theta(1/\sqrt m)`$ driven on the constant target exclusively by Filippov sliding. All mathematical statements and proofs are verified in Lean 4 and Mathlib ([Moura and Ullrich 2021](#ref-demoura2021); [The mathlib Community 2020](#ref-mathlib2020)); empirical calibrations up to $`2^{31}`$ neurons appear in Section 6, and a complete declaration-by-declaration audit appears in Appendix B ([statement audit](#statement-audit)).
 
-The sign matters in this experiment. Errors in opposite directions can cancel in the mean, while two copies with a shared seed can fluctuate together. A bound on the distance between a network trajectory and its kernel trajectory leaves both effects unresolved. The observable below fixes the order of subtraction and takes the expectation over the paired copies. This permits a direct test of whether the leading change due to gate motion survives averaging over the initial weights.
+<a id="manuscript--setup-and-main-results"></a>
 
-From the perspective of machine learning theory, this experiment directly tests whether finite-width perturbation theories built for smooth networks transfer to ReLU networks. In the infinite-width Neural Tangent Kernel (NTK) limit ([Jacot et al. 2018](#ref-jacot2018)), gradient flow reduces to lazy training around the initial linearization ([Chizat et al. 2019](#ref-chizat2019)). Systematic finite-width expansions—including the neural tangent hierarchy ([Huang and Yau 2020](#ref-huang2020)), Feynman-diagrammatic asymptotics ([Dyer and Gur-Ari 2020](#ref-dyer2020)), and effective field theories of deep learning ([Roberts et al. 2022](#ref-roberts2022))—treat departure from lazy training as an analytic series in inverse width $`1/m`$. Antisymmetrical (mirrored) initialization ([Zhang et al. 2020](#ref-zhang2020)) eliminates the random initial output and cancels first-order kernel drift, so for smooth activations the signed finite-width bias obeys an $`O(1/m)`$ law. Our theorems prove that moving ReLU gates break this $`O(1/m)`$ law unconditionally to $`\Theta(m^{-1/2})`$: non-differentiable activation boundaries and Filippov sliding generate a sign-definite, target-dependent macroscopic bias strictly larger than any $`1/m`$ smooth expansion permits, even within standard NTK parameterization.
+## Setup and main results
 
-<a id="manuscript--the-paired-learning-rate-experiment"></a>
+<a id="manuscript--def-experiment"></a>
 
-## The paired learning-rate experiment
-
-Write $`x(u)=(\cos u,\sin u)`$ and take $`x_j=x(u_j)`$ at $`u_j=2\pi j/N`$, $`0\le j<N`$. The circular and grid averages are
-
+**Definition 2.1 (Circle grid, mirrored Gaussian initialization, and paired flows).** For an integer $`N\ge3`$, write $`x(u)=(\cos u,\sin u)`$ and $`x_j=x(u_j)`$ at $`u_j=2\pi j/N`$ ($`0\le j<N`$). Define the circular and grid averages
 ``` math
 Qh=\frac{1}{2\pi}\int_0^{2\pi} h(x(u))\,du,
-\qquad Q_N h=\frac{1}{N}\sum_{j=0}^{N-1}h(x_j).
+\qquad Q_N h=\frac{1}{N}\sum_{j=0}^{N-1}h(x_j),
 ```
-
-We use the same $`Q_N`$ for the mean of a vector of grid labels $`y=(y_j)`$. Throughout the three theorems, $`N\ge3`$ is odd and $`Q_Ny=1`$. The network has no biases. Its output, training residual, and loss are
-
+using the same notation $`Q_N y=N^{-1}\sum_{j=0}^{N-1}y_j`$ for label vectors $`y\in\mathbb R^N`$. For width $`m=2L`$ and activation $`\sigma`$, a bias-free two-layer network with parameters $`\theta=(a_k,w_k)_{k=1}^m\in(\mathbb R\times\mathbb R^2)^m`$ has output, training residual, and empirical loss
 ``` math
- f_\theta(x)=\frac{1}{\sqrt m}\sum_{k=1}^m a_k\sigma(w_k\cdot x),
- \qquad r_j=f_\theta(x_j)-y_j,\qquad
- \mathcal L(\theta)=\frac{1}{2N}\sum_{j=0}^{N-1}r_j^2 .
+f_\theta(x)=\frac{1}{\sqrt m}\sum_{k=1}^m a_k\sigma(w_k\cdot x),
+\qquad r_j(\theta)=f_\theta(x_j)-y_j,
+\qquad \mathcal L(\theta)=\frac{1}{2N}\sum_{j=0}^{N-1}r_j(\theta)^2.
 ```
+Under *mirrored Gaussian initialization* ([Zhang et al. 2020](#ref-zhang2020)), draw $`L`$ independent triples $`z_j=(a_j,w_j)\sim\mathcal N(0,I_3)`$ and pair each with $`(-a_j,w_j)`$ so that $`f_{\theta(0)}\equiv 0`$ and $`r(0)=-y`$. Given a hidden learning-rate ratio $`\tau\in\{1/2,2\}`$ and readout rate $`1`$, both training copies start from the same mirrored draw $`\theta(0)`$ and evolve according to one of three models:
 
-Draw $`L`$ independent triples $`(a_k,w_k)`$ from the standard Gaussian law on $`\mathbb R\times\mathbb R^2`$. Append $`L`$ partners $`(-a_k,w_k)`$ to obtain total width $`m=2L`$. This is the two-layer form of antisymmetrical initialization ([Zhang et al. 2020](#ref-zhang2020)). The initial output is zero for every input, so $`r(0)=-y`$. Each training copy uses all $`2L`$ neurons and the same draw. Both train the readouts at rate one. The hidden rate is $`\tau=1/2`$ in the slow copy and $`\tau=2`$ in the fast copy. Away from activation boundaries the equations are $`\dot a_k=-\partial_{a_k}\mathcal L`$ and $`\dot w_k=-\tau\nabla_{w_k}\mathcal L`$.
+1.  *Smooth model:* $`\sigma\in C^3(\mathbb R)`$ and $`\dot a_k=-\partial_{a_k}\mathcal L(\theta)`$, $`\dot w_k=-\tau\nabla_{w_k}\mathcal L(\theta)`$ for all $`t\ge0`$.
+2.  *Globally frozen ReLU model:* at every training and query input $`x\in S^1`$, the $`k`$th feature is replaced by $`\mathbf 1_{\{w_k(0)\cdot x>0\}}\,w_k(t)\cdot x`$, with both $`a_k`$ and $`w_k`$ trained by the resulting smooth ODE.
+3.  *Live (moving-gate) ReLU model:* $`\sigma(s)=[s]_+=\max(s,0)`$, and $`\theta:[0,\infty)\to(\mathbb R\times\mathbb R^2)^m`$ is coordinatewise absolutely continuous on every compact interval $`[0,T]`$ with velocity lying almost everywhere in the closed convex hull of essential limiting values of the weighted negative loss gradient ([Clarke 1990, chap. 2](#ref-clarke1990)). A *measurable selection* assigns each seed $`z\in(\mathbb R\times\mathbb R^2)^L`$ a global solution pair $`(\theta_{1/2},\theta_2)`$ with $`z\mapsto\theta_\tau(t)`$ measurable for every $`t\ge0`$ (allowing arbitrary dependence on $`z`$ and $`\tau`$). [Grid and mirrored network](../formal/MirrorParity.lean#L40-L77) · [Gaussian law](../formal/SmoothCoercivity.lean#L19-L20) · [Clarke selections](../formal/ReLUClarkeExperiment.lean#L20-L34)
 
-For live ReLU, $`\sigma(s)=[s]_+`$. At a kink we use an absolutely continuous solution whose velocity lies almost everywhere in the closed convex hull of essential limiting values of the weighted negative gradient ([Clarke 1990, chap. 2](#ref-clarke1990)). A *measurable selection* assigns each seed a global solution with measurable state at each time. The two rates can use different selections, and the selection can depend on the full seed. In the globally frozen model the feature at every training and query point is $`\mathbf1_{\{w_k(0)\cdot x>0\}}\,w_k(t)\cdot x`$. Both $`a_k`$ and $`w_k`$ continue to train. In particular the frozen model retains changes in the magnitudes and relative positions of weights within its prescribed masks.
+<a id="manuscript--def-observable"></a>
 
-The observed scalar at rate $`\tau`$ is $`Y_{\tau,m}(t)=Qf_{\theta_\tau(t)}`$. Define the population-level paired slope and its signed shortfall by
-
+**Definition 2.2 (Paired slope, population NTK reference, and signed shortfall).** For a shared-seed pair $`(\theta_{1/2},\theta_2)`$ of width $`m=2L`$, let $`Y_{\tau,m}(t)=Qf_{\theta_\tau(t)}`$ and $`Y_{\tau,m}(\infty)=\lim_{t\to\infty}Y_{\tau,m}(t)`$ when the limit exists. Define the signed two-rate contrast, its Gaussian mean, and the signed shortfall by
 ``` math
- s_m(t)=N^2\mathbb E\big[Y_{1/2,m}(t)-Y_{2,m}(t)\big],
- \qquad S_m(t)=c_N(t)-s_m(t).
+D_m(t)=N^2\big(Y_{1/2,m}(t)-Y_{2,m}(t)\big),
+\quad s_m(t)=\mathbb E[D_m(t)],
+\quad S_m(t)=c_N(t)-s_m(t),
 ```
-
-Under squared loss, the infinite-width tangent kernel generates a linear flow on the grid predictions ([Jacot et al. 2018](#ref-jacot2018)). Here $`c_N(t)`$ is the same slow-minus-fast contrast, with the same factor $`N^2`$, for the flow generated by the initialization-averaged tangent kernel of the specified model. The factor $`N^2`$ is inherited from the circle experiment and is part of the units in every reported coefficient. Mirroring makes the initial grid deficit $`Q_N(y-f_0)`$ exactly one, so the slope equals the scaled contrast itself. A positive $`S_m`$ means the finite network delivers less of the two-rate difference than the kernel predicts.
-
-The reference can be calculated from one grid eigenvalue and one circle integral at each rate. Write $`k_\tau`$ for the population tangent kernel, $`A^*_{ij}=k_\tau(x_i,x_j)/N`$ for its training operator, $`\lambda_{0,N}(\tau)`$ for the eigenvalue on the constant grid vector, and $`k_0(\tau)=Q[k_\tau(\cdot,x_0)]`$. Rotation invariance makes the last quantity the same at every node. Starting from $`r^*(0)=-y`$, the kernel residual is $`r^*(t)=-e^{-tA^*}y`$. The kernel circle mean at each rate is
-
+and for any measurable event $`G`$ of positive probability set $`s_{m\mid G}(\infty)=\Pr(G)^{-1}\,\mathbb E[D_m(\infty)\mathbf 1_G]`$. Here $`c_N(t)`$ is the same slow-minus-fast contrast for the population-NTK linear flow $`\dot r^*=-A^* r^*`$, $`r^*(0)=-y`$ ([Jacot et al. 2018](#ref-jacot2018)), where $`k_\tau`$ is the initialization-averaged tangent kernel, $`A^*_{ij}=k_\tau(x_i,x_j)/N`$, $`\lambda_{0,N}(\tau)`$ is the eigenvalue of $`A^*`$ on the constant grid vector, and $`k_0(\tau)=Q[k_\tau(\cdot,x_0)]`$. When $`Q_Ny=1`$ and $`A^*`$ is positive definite, rotational invariance gives
 ``` math
- b_{\tau,N}\big(1-e^{-\lambda_{0,N}(\tau)t}\big),
- \qquad b_{\tau,N}=\frac{k_0(\tau)}{\lambda_{0,N}(\tau)} .
+c_N(t)=N^2\Big(b_{1/2,N}\big(1-e^{-\lambda_{0,N}(1/2)t}\big)-b_{2,N}\big(1-e^{-\lambda_{0,N}(2)t}\big)\Big),
+\quad b_{\tau,N}=\frac{k_0(\tau)}{\lambda_{0,N}(\tau)},
 ```
+with infinite-time benchmark $`c_N(\infty)=N^2(b_{1/2,N}-b_{2,N})`$. [Paired observable](../formal/SmoothBias.lean#L28-L64) · [Population slope](../formal/SmoothPopulationSlope.lean#L208-L295) · [Shortfall identity](../formal/HeadlineSmooth.lean#L62-L76)
 
-Thus $`c_N(\infty)=N^2(b_{1/2,N}-b_{2,N})`$ whenever the population Gram is positive definite. For either ReLU model $`k_0(\tau)=(2+\tau)/\pi^2`$. The two targets used below have the same grid mean and hence the same reference. The dependence of their shortfalls on the target comes from finite-network training.
+<a id="manuscript--def-face-coeff"></a>
 
-<a id="manuscript--main-results"></a>
-
-## Main results
+**Definition 2.3 (Face dynamics, fractional-gate defects, and moving-gate coefficient).** Fix odd $`N\ge3`$, rate $`\tau\in\{1/2,2\}`$, and target $`y_j=1+\beta\cos u_j`$ with $`\beta\in\{0,1\}`$. At a training hyperplane $`w\cdot x_i=0`$ with either of its two tangential orientations, let $`g_l^0\in\{0,1\}`$ denote the binary gate at node $`l\ne i`$, and define the self and ambient normal drives from the population residual $`r^*(t)=-e^{-tA^*}y`$:
+``` math
+s(t)=-\frac{r_i^*(t)}{N},
+\qquad u(t)=-\frac{1}{N}\sum_{l\ne i} g_l^0 (x_l\cdot x_i)\,r_l^*(t).
+```
+For initial normal label $`z\in\mathbb R`$, an admissible two-branch scalar characteristic pair $`(z_+,z_-)`$ with measurable gates $`(g_+,g_-)`$ satisfies $`z_\pm(0)=z`$, $`g_\pm(t,z)\in\partial[z_\pm(t)]_+`$, and $`\dot z_\pm=\pm(u+s g_\pm)`$ almost everywhere. Writing $`g_0(z)=\mathbf 1_{\{z>0\}}`$, define the first and second fractional-gate defects
+``` math
+D_p(t)=\int_{\mathbb R}\big(g_+(t,z)^p+g_-(t,z)^p-2g_0(z)\big)\,dz,
+\qquad p\in\{1,2\},
+```
+and the single-rate and paired moving-gate coefficients
+``` math
+C_{\tau,N}=\frac{N b_{\tau,N}\tau^2}{2\pi}\sum_{i=0}^{N-1}\sum_{\text{two orientations}}
+\int_0^\infty\big[(s/2-u)D_1(t)-s D_2(t)\big]\,dt,
+```
+and $`\kappa_{\mathrm{mir}}^{h}(N)=C_{2,N}-C_{1/2,N}`$, where on the resonant slow three-node face ($`N=3`$, $`\beta=1`$, $`\tau=1/2`$) captured mass is released immediately upon reversal from attraction to repulsion (either outgoing side yields the same projected integral). [Scalar face paths](../formal/KappaPathTrace.lean#L24-L37) · [Gate defects](../formal/KappaGateEnvelope.lean#L11-L19) · [Paired face coefficient](../formal/ReLUHeadlinePrefix.lean#L26-L89)
 
 <a id="manuscript--theorem-1.-smooth-activations-and-globally-frozen-relu-gates"></a>
 
 ### Theorem 1. Smooth activations and globally frozen ReLU gates
 
-Let $`\sigma\in C^3(\mathbb R)`$ have bounded first, second and third derivatives. Assume the initialization-averaged grid Gram is positive definite at both rates. There are $`c,C>0`$, independent of width and time, such that for every positive even $`m`$,
+Fix an odd integer $`N\ge3`$ and any label vector $`y\in\mathbb R^N`$ with $`Q_Ny=1`$.
 
-``` math
- \sup_{0\le t\le e^{cm}} |S_m(t)|\le C/m.
-```
-
-For all sufficiently large even $`m`$ there is one measurable seed event $`G_m`$ for both rates, with $`\Pr(G_m)\ge1/2`$ and $`\Pr(G_m^c)\le 4N^2e^{-b m}`$ for some $`b>0`$. On $`G_m`$ both parameter paths converge, their limits interpolate every training label, and the circle readouts converge. With $`s_{m\mid G_m}(\infty)`$ defined by conditioning the paired expectation on this event, $`|c_N(\infty)-s_{m\mid G_m}(\infty)|\le C/m`$.
-
-Globally frozen ReLU satisfies both conclusions. It also satisfies the unconditional endpoint estimate $`|S_m(\infty)|\le C/m`$ at every positive even width. For both frozen and live ReLU, every initial state and every global Clarke flow have finite parameter length and a circle-readout limit. More precisely, at fixed $`N,y,\tau`$ let $`B=1+m+\|\theta(0)\|_\infty`$ and measure length in the norm $`\|v\|_\tau^2=\sum_k(v_{a_k}^2+\|v_{w_k}\|_2^2/\tau)`$. The length is at most $`C B^{18}`$, and the absolute terminal circle mean at most $`C B^{37}`$. These all-seed bounds give an integrable majorant even for initial states with very small empirical Gram eigenvalues.
-
-The conditioning in the smooth theorem is necessary under its stated hypotheses. There exists a bounded $`C^\infty`$ activation with all derivatives bounded and both population Grams positive definite on the three-point grid. For $`y_j=1+\cos u_j`$ and each $`m=6b`$ with integer $`b\ge8`$, a measurable set of seeds gives convergence and interpolation at both rates. On this set the positive part of $`N^2(Y_{1/2,m}(\infty)-Y_{2,m}(\infty))`$ has infinite Gaussian integral. This example satisfies the finite-time and conditional endpoint conclusions above. [Smooth and frozen laws](../formal/HeadlineSmooth.lean#L183-L244) · [All-seed length estimates](../formal/StrataEndpoint.lean#L485-L511) · [Mathlib-only statement](../Challenge/Basic.lean#L63-L211) · [Proof](../Solution/Basic.lean#L160-L482)
+1.  *Smooth $`C^3`$ inverse-width laws.* Let $`\sigma\in C^3(\mathbb R)`$ have uniformly bounded first, second, and third derivatives, and assume the population Gram $`A^*`$ is positive definite at both rates $`\tau\in\{1/2,2\}`$. Then global measurable mirrored ODE solutions exist, and there are constants $`b,c,C>0`$ (independent of width and time) such that for every positive even $`m=2L`$,
+    ``` math
+    \sup_{0\le t\le e^{cm}} |S_m(t)|\le \frac{C}{m}.
+    ```
+    Moreover, for all sufficiently large even $`m`$ there exists one measurable event $`G_m`$ common to both rates with $`\Pr(G_m)\ge1/2`$ and $`\Pr(G_m^c)\le 4N^2e^{-b m}`$ on which both parameter paths converge, their limits interpolate every training label ($`r(\infty)=0`$), both circle readouts converge, and
+    ``` math
+    |c_N(\infty)-s_{m\mid G_m}(\infty)|\le \frac{C}{m}.
+    ```
+2.  *Globally frozen ReLU.* Globally frozen ReLU satisfies all conclusions of (1) together with the *unconditional* infinite-time estimate $`|S_m(\infty)|\le C/m`$ for every positive even $`m`$.
+3.  *Universal polynomial all-seed length bounds for ReLU.* For both frozen and live ReLU at fixed $`N,y,\tau>0`$, every initial state $`\theta(0)`$ and every global Clarke flow has finite parameter length and a circle-readout limit: setting $`B=1+m+\|\theta(0)\|_\infty`$ and $`\|v\|_\tau^2=\sum_k(v_{a_k}^2+\|v_{w_k}\|_2^2/\tau)`$, there exists $`C=C(N,y,\tau)>0`$ independent of $`m`$ and $`\theta(0)`$ such that total weighted length is at most $`CB^{18}`$ and $`|Y_{\tau,m}(\infty)|\le CB^{37}`$.
+4.  *Sharpness of smooth infinite-time conditioning.* On $`N=3`$ with $`y_j=1+\cos u_j`$, there exists a bounded $`C^\infty`$ activation $`\sigma`$ with all derivatives uniformly bounded and strictly positive-definite population Grams at both rates (hence satisfying (1)) such that for every $`m=6b`$ with integer $`b\ge8`$, there is a measurable event $`E_b`$ of seeds on which both rates converge and interpolate, yet $`\mathbb E[(D_m(\infty))_+\mathbf 1_{E_b}]=+\infty`$; in particular $`D_m(\infty)`$ is not integrable. [Smooth and frozen laws](../formal/HeadlineSmooth.lean#L183-L244) · [All-seed length estimates](../formal/StrataEndpoint.lean#L485-L511) · [Mathlib-only statement](../Challenge/Basic.lean#L63-L211) · [Proof](../Solution/Basic.lean#L160-L482)
 
 <a id="manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates"></a>
 
 ### Theorem 2. Signed endpoint law for moving ReLU gates
 
-Take either $`y_j=1+\cos u_j`$ (mixed) or $`y_j=1`$ (constant). For every fixed odd $`N\ge3`$ there are deterministic coefficients $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)>0`$ and $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)>0`$. For the corresponding target $`h`$ and every sequence of measurable selections of global Clarke flows,
+Fix an odd integer $`N\ge3`$ and take either $`y_j=1+\cos u_j`$ (mixed, $`h=\mathrm{mix}`$) or $`y_j=1`$ (constant, $`h=\mathrm{const}`$).
 
-``` math
- \lim_{L\to\infty}\sqrt{2L}\,S_{2L}(\infty)=\kappa_{\mathrm{mir}}^{h}(N).
-```
-
-Measurable selections exist, and the contrast under the expectation is integrable. Each endpoint is the actual limit of the finite network as training time tends to infinity. Width tends to infinity after this endpoint is taken. In particular $`mS_m(\infty)\to+\infty`$ for either target, so an inverse-width bound cannot hold for live ReLU on any of these grids. The limits concern the signed mean over seeds. Individual samples also have a random initial Gram, and the size of an individual shortfall need not determine the bias. [Coupled endpoint laws](../formal/HeadlineReLUComplete.lean#L19-L64) · [Measurable global selections](../formal/ReLUClarkeExperiment.lean#L20-L65) · [Mathlib-only statement](../Challenge/Basic.lean#L233-L311) · [Proof](../Solution/Basic.lean#L485-L613)
-
-To define the coefficient, consider the training face $`w\cdot x_i=0`$. In the hidden plane it has two tangential directions. At either direction let $`g_l^0`$ denote the binary gate at node $`l\ne i`$, set $`s=-r_i^*/N`$, and put $`u=-N^{-1}\sum_{l\ne i}g_l^0(x_l\cdot x_i)r_l^*`$. The two mirror branches start at a common rescaled normal coordinate $`z`$ and have velocities $`\dot z_\pm=\pm(u+s g_\pm)`$, with $`g_\pm\in\partial[z_\pm]_+`$. At the resonant three-point mixed face of the slow copy the physical continuation releases captured mass immediately when the face changes from attracting to repelling. Either outgoing side gives the same projected integral. Write $`g_0=\mathbf1_{\{z>0\}}`$ and
-
-``` math
- D_p(t)=\int_{\mathbb R}\big(g_+(t,z)^p+g_-(t,z)^p-2g_0\big)\,dz,
- \qquad p\in\{1,2\}.
-```
-
-For each target its coefficient is $`C_{2,N}-C_{1/2,N}`$, where
-
-``` math
- C_{\tau,N}=\frac{N b_{\tau,N}\tau^2}{2\pi}\sum_i\sum_{\text{two directions}}
- \int_0^\infty\big[(s/2-u)D_1-s D_2\big]\,dt .
-```
-
-The square of the gate enters through the diagonal hidden-weight term in the training Gram. When the two normal velocities point toward the face, a convex combination can keep a neuron on it. This is the sliding motion of a discontinuous vector field ([Filippov 1988](#ref-filippov1988)). During sliding, an admissible gate can be strictly between zero and one. Replacing $`g^2`$ by $`g`$ on that interval would change the coefficient.
+1.  For every $`L\ge1`$, measurable selections of global Clarke flows exist, and for every measurable selection, $`Y_{\tau,2L}(t)\to Y_{\tau,2L}(\infty)`$ pointwise for every seed at both rates and the endpoint contrast $`D_{2L}(\infty)`$ is integrable under the Gaussian law.
+2.  The deterministic coefficient $`\kappa_{\mathrm{mir}}^h(N)`$ of Definition 2.3 is strictly positive, and for *every* sequence of measurable selections of global Clarke flows,
+    ``` math
+    \lim_{L\to\infty}\sqrt{2L}\,S_{2L}(\infty)=\kappa_{\mathrm{mir}}^{h}(N)>0.
+    ```
+    In particular, $`\lim_{L\to\infty}(2L)\,S_{2L}(\infty)=+\infty`$, so an $`O(1/m)`$ signed endpoint law fails for live ReLU on every odd grid $`N\ge3`$. [Coupled endpoint laws](../formal/HeadlineReLUComplete.lean#L19-L64) · [Measurable global selections](../formal/ReLUClarkeExperiment.lean#L20-L65) · [Mathlib-only statement](../Challenge/Basic.lean#L233-L311) · [Proof](../Solution/Basic.lean#L485-L613)
 
 <a id="manuscript--theorem-3.-target-dependence-and-pure-sliding"></a>
 
 ### Theorem 3. Target dependence and pure sliding
 
-For the mixed target, along odd integers tending to infinity,
+Let $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)`$ and $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)`$ be the fixed-grid moving-ReLU endpoint coefficients of [Theorem 2](#manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates).
 
+1.  *Mixed-target continuum limit.* Along odd integers $`N\to\infty`$,
+    ``` math
+    \frac{\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)}{N}\longrightarrow L_{\mathrm{mix}}
+    =\frac{128}{96+9\pi^2}-\frac{32}{120+9\pi^2}
+    \;\in\;(0.53930430860,\,0.53930430862).
+    ```
+2.  *Constant-target limit.* As $`N\to\infty`$,
+    ``` math
+    \kappa_{\mathrm{mir}}^{\mathrm{const}}(N)\longrightarrow \frac{21\pi^3}{800}
+    \;\in\;(0.81391476285786,\,0.81391476285788),
+    \qquad \frac{\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)}{N}\longrightarrow 0.
+    ```
+3.  *Pure sliding on the constant target.* At every constant-target face on odd $`N\ge3`$, for either rate $`\tau\in\{1/2,2\}`$ (with $`\lambda=\lambda_{0,N}(\tau)`$), either tangential orientation, and every admissible scalar characteristic pair, one has for Lebesgue-almost every $`t>0`$:
+    ``` math
+    D_1(t)=0,\qquad D_2(t)=-\frac{1-e^{-\lambda t}}{4N\lambda}<0.
+    ```
+    [Coefficient limits and sliding moments](../formal/HeadlineReLU.lean#L165-L202) · [Mathlib-only statement](../Challenge/Basic.lean#L328-L420) · [Proof](../Solution/Basic.lean#L616-L832)
+
+<a id="manuscript--rem-ml-significance"></a>
+
+**Remark 2.4 (Significance in machine learning theory and relation to prior work).** Theorems 1–3 turn the qualitative smooth-versus-ReLU discrepancy observed in finite-width heuristics ([Aitken and Gur-Ari 2020](#ref-aitken2020), Theorem 1 and Table 1) into an unconditional mathematical separation with four implications for deep learning theory:
+
+1.  *Breakdown of $`1/m`$ perturbative expansions.* Under mirrored initialization ([Zhang et al. 2020](#ref-zhang2020)), smooth activations satisfy the $`O(1/m)`$ scaling predicted by the neural tangent hierarchy ([Huang and Yau 2020](#ref-huang2020), Corollary 2.4), diagrammatic $`1/m`$ expansions ([Dyer and Gur-Ari 2020](#ref-dyer2020)), and effective field theories ([Roberts et al. 2022](#ref-roberts2022)). [Theorem 2](#manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates) proves that this scaling fails at the leading exponent for live ReLU: $`mS_m(\infty)\to+\infty`$ on every odd grid $`N\ge3`$.
+2.  *Causal isolation of gate crossings and Filippov sliding.* Globally frozen ReLU updates both layers from the identical initialization and almost surely the identical initial tangent kernel, yet obeys $`|S_m(\infty)|\le C/m`$ (Theorem 1). The $`\Theta(m^{-1/2})`$ bias is therefore isolated strictly to activation-boundary crossings and sliding. In Theorem 3(3), $`D_1(t)=0`$ a.e. while $`D_2(t)<0`$ survives exclusively because fractional Filippov sliding gates ([Filippov 1988](#ref-filippov1988)) satisfy $`g^2<g`$ on $`(0,1)`$, proving that nonsmooth sliding produces a leading-order macroscopic bias.
+3.  *Breakdown of kernel-level target invariance.* Both $`y_j=1`$ and $`y_j=1+\cos u_j`$ have grid mean $`1`$ and therefore identical infinite-width NTK benchmarks $`c_N(\infty)`$ on every grid. Moving ReLU gates break this invariance at leading finite-width order: $`\Theta(N/\sqrt m)`$ versus $`\Theta(1/\sqrt m)`$ (Theorem 3), injecting target-geometry-dependent inductive bias even inside NTK parameterization before entering $`\mu`$P feature-learning scalings ([Yang and Hu 2021](#ref-yang2021)).
+4.  *Sharpness of infinite-time conditioning versus ReLU homogeneity.* Theorem 1(4) shows that uniformly bounded derivatives of all orders and exponential good-event concentration do not guarantee integrability of infinite-time expectations, whereas ReLU’s homogeneity provides universal polynomial all-seed length bounds (Theorem 1(3)) yielding unconditional endpoint integrability across all Clarke selections.
+
+<a id="manuscript--population-ntk-benchmark-on-the-circle"></a>
+
+## Population NTK benchmark on the circle
+
+<a id="manuscript--prop-pop-kernel"></a>
+
+**Proposition 3.1 (Polar ReLU tangent kernel, sampled spectrum, and strict rate ordering).** Let $`k_\tau`$ be the initialization-averaged tangent kernel of either the globally frozen or live ReLU model at hidden rate $`\tau\ge0`$. For unit inputs at geodesic angle $`d\in[0,\pi]`$:
+
+1.  The population kernel is isotropic and equals
+    ``` math
+    k_\tau(d)=\frac{\sin d+(1+\tau)(\pi-d)\cos d}{2\pi}.
+    ```
+2.  Its even Fourier coefficients satisfy $`\widehat k_\tau(0)=(2+\tau)/\pi^2`$ and $`\widehat k_\tau(1)=(1+\tau)/8`$, and on the regular $`N`$-point grid the eigenvalue of mode $`j`$ is the aliased series $`\lambda_{j,N}(\tau)=\sum_{n\equiv j\pmod N}\widehat k_\tau(n)`$.
+3.  For every odd $`N\ge3`$, the population Gram $`A^*`$ is positive definite at $`\tau\in\{1/2,2\}`$ and satisfies the strict ordering $`b_{1/2,N}>b_{2,N}`$, hence $`c_N(\infty)>0`$. [Gaussian moments and angular kernel](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleKernelIdentification.lean#L84) · [Sampled spectrum](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleGridSpectrum.lean#L241) · [Strict rate ordering](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleFiniteCoefficient.lean#L184)
+
+*Proof.* Because frozen and live ReLU share the same initial derivatives away from zero projections, both have the same single-triple Gaussian expectation $`k_\tau(x(0),x(d))=\mathbb E[U_+V_+]+\tau\mathbb E[a^2]\cos d\,\mathbb P(U>0,V>0)`$ where $`U=w\cdot x(0)`$, $`V=w\cdot x(d)`$, and $`\mathbb E[a^2]=1`$. Writing $`w=R x(\phi)`$ with $`\phi\sim\mathrm{Unif}[0,2\pi)`$ independent of $`R`$ and $`\mathbb E[R^2]=2`$, the overlap arc $`\{U>0,V>0\}`$ has length $`\pi-d`$. Integrating $`R^2\cos\phi\cos(\phi-d)`$ and $`1`$ over that arc yields half the order-one and order-zero arc-cosine kernels ([Cho and Saul 2009](#ref-cho2009)):
 ``` math
- \frac{\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)}{N}\longrightarrow L_{\mathrm{mix}},
- \qquad 0.53930430860<L_{\mathrm{mix}}<0.53930430862.
+\mathbb E[U_+V_+]=\frac{\sin d+(\pi-d)\cos d}{2\pi},
+\qquad \mathbb P(U>0,V>0)=\frac{\pi-d}{2\pi},
 ```
+which gives (1). Integrating $`k_\tau(d)`$ against $`1`$ and $`\cos d`$ on $`[0,\pi]`$ gives $`\widehat k_\tau(0)=(2+\tau)/\pi^2`$ and $`\widehat k_\tau(1)=(1+\tau)/8`$. Evaluating Fourier harmonics on the $`N`$th roots of unity identifies modes modulo $`N`$, yielding $`\lambda_{j,N}(\tau)=\sum_{n\equiv j\pmod N}\widehat k_\tau(n)`$. Because the zero-residue alias weight relative to $`\widehat k_\tau(0)`$ increases strictly with $`\tau`$, one obtains $`b_{1/2,N}>b_{2,N}`$ and $`c_N(\infty)=N^2(b_{1/2,N}-b_{2,N})>0`$. <span class="qed">□</span>
 
-For the constant target,
+<a id="manuscript--cor-n3-benchmark"></a>
 
+**Corollary 3.2 (Three-node eigenvalues, population residual, and benchmark).** On $`N=3`$, letting $`D=k_\tau(0)`$ and $`E=k_\tau(2\pi/3)`$, the constant and first-cosine eigenvalues are $`\lambda_{0,3}(\tau)=(D+2E)/3`$ and $`\lambda_{1,3}(\tau)=(D-E)/3`$. For $`y_i=1+\beta\cos u_i`$, the population residual is
 ``` math
- \kappa_{\mathrm{mir}}^{\mathrm{const}}(N)\longrightarrow \frac{21\pi^3}{800}
- \ \in\ (0.81391476285786,\,0.81391476285788),
- \qquad \frac{\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)}{N}\longrightarrow0 .
+r_i^*(t)=-e^{-\lambda_{0,3}(\tau)t}-\beta\cos u_i\,e^{-\lambda_{1,3}(\tau)t},
 ```
+and the infinite-time benchmark is independent of $`\beta`$, with $`b_{1/2,3}\approx0.979688`$, $`b_{2,3}\approx0.953114`$, and $`c_3(\infty)=9(b_{1/2,3}-b_{2,3})\approx0.239159`$. [Three-node eigenvalues](../formal/N3RateData.lean#L12-L13) · [Population residual](../formal/ReLUTargetModes.lean#L87-L95) · [Exact benchmark formula](../formal/HeadlineReLU.lean#L61-L68) · [Numerical values](../experiments/kernel-reference.csv)
 
-At each constant-target face, for either rate, either tangential direction and every physical scalar path family, the first moment vanishes while the second is strictly negative for almost every $`t>0`$. With $`\lambda=\lambda_{0,N}(\tau)`$ their exact values are
-
-``` math
- D_1(t)=0,\qquad D_2(t)=-\frac{1-e^{-\lambda t}}{4N\lambda}.
-```
-
-The constant target therefore exhibits a positive paired bias even when the entire linear gate defect vanishes. In the mixed target the first harmonic changes the normal drive from one face to the next. The difference between target coefficients grows visible in the grid limit although their population-kernel predictions agree at every fixed grid. Both large-grid statements take the limit of the fixed-grid coefficients in [Theorem 2](#manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates). The interval for $`L_{\mathrm{mix}}`$ is a proved enclosure. The value 1.304715 quoted for $`N=3`$ is a numerical evaluation of a particular finite-grid face integral. [Coefficient limits and sliding moments](../formal/HeadlineReLU.lean#L165-L202) · [Mathlib-only statement](../Challenge/Basic.lean#L328-L420) · [Proof](../Solution/Basic.lean#L616-L832)
-
-<a id="manuscript--the-population-benchmark-on-the-circle"></a>
-
-## The population benchmark on the circle
-
-Consider two inputs separated by the shorter angle $`d\in[0,\pi]`$. A single readout derivative contributes the product of the two ReLU features to the tangent kernel. A hidden-weight derivative contributes the inner product of the inputs, multiplied by $`\tau a^2`$ and by the two gates. The factor $`1/m`$ from the gradients is canceled by the sum over the $`m`$ neurons. We can therefore calculate the population kernel from one Gaussian triple. Write $`U=w\cdot x(0)`$ and $`V=w\cdot x(d)`$. Since $`\mathbb E a^2=1`$, the required hidden-weight moment is determined by the probability that both projections are positive.
-
-To compute the two moments, express $`w`$ in polar form as $`R x(\phi)`$. Its angle is uniform and independent of $`R`$, with $`\mathbb E R^2=2`$. The two active semicircles overlap in an arc of length $`\pi-d`$. For the feature product we integrate $`R^2\cos\phi\cos(\phi-d)`$ on that arc. For the gate product we integrate its indicator. This gives
-
-``` math
- \mathbb E[U_+V_+]=\frac{\sin d+(\pi-d)\cos d}{2\pi},
- \qquad \mathbb P(U>0,V>0)=\frac{\pi-d}{2\pi}.
-```
-
-For unit inputs these are half the order-one and order-zero arc-cosine kernels, respectively ([Cho and Saul 2009](#ref-cho2009)). Adding $`\tau\cos d`$ times the second quantity to the first yields the angular kernel $`k_\tau(d)=[\sin d+(1+\tau)(\pi-d)\cos d]/(2\pi)`$. A frozen and a live neuron have the same initial derivatives away from zero projections, so this computation supplies the reference for both. [Gaussian moments and angular kernel](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleKernelIdentification.lean#L84)
-
-Extend the kernel evenly around the circle and denote its complex Fourier coefficients by $`\widehat k_\tau(n)`$. Integration gives $`\widehat k_\tau(0)=(2+\tau)/\pi^2`$ and $`\widehat k_\tau(1)=(1+\tau)/8`$. At the grid nodes, harmonics whose frequencies differ by a multiple of $`N`$ take identical values. Consequently the sampled eigenvalue of mode $`j`$ is $`\lambda_{j,N}(\tau)=\sum_{n\equiv j\pmod N}\widehat k_\tau(n)`$. In particular, the denominator of $`b_{\tau,N}`$ includes every frequency in the zero residue class, while angular integration leaves just $`\widehat k_\tau(0)`$ in the numerator. Their combined weight in that residue class, relative to the zero coefficient, increases with the hidden rate, giving $`b_{1/2,N}>b_{2,N}`$. [Sampled spectrum](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleGridSpectrum.lean#L241) · [Strict rate ordering](https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/formal/CircleFiniteCoefficient.lean#L184)
-
-For example, on the three-point grid each row has one diagonal and two equal off-diagonal kernel values. If these values are $`D`$ and $`E`$, the constant vector has eigenvalue $`(D+2E)/3`$ and the first cosine has eigenvalue $`(D-E)/3`$. For the target $`1+\beta\cos u`$, the residual at node $`i`$ is therefore $`-e^{-\lambda_{0,3}t}-\beta\cos u_i\,e^{-\lambda_{1,3}t}`$ in the population flow. The cosine changes the residual that drives a neuron at a particular training face. Its contribution to the kernel circle mean sums to zero across the three nodes. [Three-node eigenvalues](../formal/N3RateData.lean#L12-L13) · [Population residual](../formal/ReLUTargetModes.lean#L87-L95)
-
-The resulting endpoint means on this grid are approximately $`0.979688`$ at the slow rate and $`0.953114`$ at the fast rate, for either target. Multiplying their difference by nine gives a common benchmark $`c_3(\infty)\approx0.239159`$. Thus even the infinite-width predictor has a nonzero slow-minus-fast contrast. Subtracting the finite-network contrast from this value removes that zeroth-order rate effect and allows the response to moving gates to be measured on its own width scale. [Exact benchmark formula](../formal/HeadlineReLU.lean#L61-L68) · [Numerical values](../experiments/kernel-reference.csv)
-
-<a id="manuscript--significance-in-machine-learning-theory-and-relation-to-prior-work"></a>
-
-## Significance in machine learning theory and relation to prior work
-
-A central question in deep learning theory is how finite-width networks depart from their infinite-width kernel linearization ([Jacot et al. 2018](#ref-jacot2018); [Chizat et al. 2019](#ref-chizat2019)) and whether smooth perturbative expansions capture the behavior of practical piecewise-linear architectures. For sufficiently smooth activations, the neural tangent hierarchy bounds the rate of change of the empirical tangent kernel by $`O(1/m)`$ up to logarithmic factors on finite windows ([Huang and Yau 2020](#ref-huang2020), Corollary 2.4). Diagrammatic expansions ([Dyer and Gur-Ari 2020](#ref-dyer2020)) and effective field theories of wide networks ([Roberts et al. 2022](#ref-roberts2022)) likewise organize finite-width corrections as analytic power series in $`1/m`$. For polynomial activations, correlation functions of network derivatives follow explicit inverse-width scaling laws, while numerical experiments in the same study observe different width exponents for piecewise-linear activations ([Aitken and Gur-Ari 2020](#ref-aitken2020), Theorem 1 and Table 1). Theorems 1–3 turn this smooth-versus-ReLU discrepancy into a sharp, unconditional mathematical separation on a single signed training observable:
-
-1.  **Failure of smooth $`1/m`$ asymptotics for ReLU even under antisymmetrical initialization.** Mirrored (antisymmetrical) initialization ([Zhang et al. 2020](#ref-zhang2020)) removes the $`O(1)`$ initial-output fluctuation and cancels first-order kernel drift in smooth networks, yielding the $`O(1/m)`$ law of Theorem 1 over exponentially long horizons and on high-probability interpolating endpoints. Theorem 2 proves that for live ReLU networks under the exact same initialization, parameterization, and loss, $`m S_m(\infty)\to+\infty`$ on every odd grid $`N\ge 3`$. Perturbative $`1/m`$ expansions are therefore not merely harder to justify for ReLU—they fail at the leading width exponent.
-2.  **Causal isolation of activation-boundary crossings and Filippov sliding.** Both the globally frozen ReLU model (Theorem 1) and the live ReLU model (Theorem 2) update both readout and hidden weights, start from identical mirrored Gaussian weights, and share the same empirical tangent kernel almost surely at initialization. Yet globally frozen ReLU obeys the unconditional $`O(1/m)`$ endpoint law, whereas live ReLU exhibits a $`\Theta(m^{-1/2})`$ bias. This isolates the anomalous scaling specifically to *neurons crossing or sliding along activation hyperplanes* rather than generic finite-width weight displacement. Moreover, Theorem 3’s constant-target analysis proves that on attracting faces the linear gate defect vanishes identically ($`D_1(t)=0`$ a.e.), while the strictly negative quadratic defect $`D_2(t)<0`$ survives exclusively because fractional Clarke/Filippov sliding gates satisfy $`g^2<g`$ on $`(0,1)`$ ([Clarke 1990](#ref-clarke1990); [Filippov 1988](#ref-filippov1988)). Nonsmooth sliding—often dismissed as a measure-zero artifact in smooth heuristics—thus drives a leading-order, strictly positive macroscopic bias.
-3.  **Target-dependent scaling and breakdown of kernel-level invariance.** In the infinite-width kernel limit, rotational symmetry makes the circle readout depend on the training labels solely through their grid mean $`Q_N y=1`$, so the constant target $`y_j=1`$ and the mixed target $`y_j=1+\cos u_j`$ share the exact same population benchmark $`c_N(\infty)`$ on every grid. Theorem 3 proves that moving ReLU gates break this kernel-level invariance at leading finite-width order: as grid size $`N`$ grows, the mixed-target bias scales as $`\Theta(N/\sqrt m)`$ with certified limit $`L_{\mathrm{mix}}\in(0.53930430860,0.53930430862)`$, whereas the constant-target bias remains $`\Theta(1/\sqrt m)`$ with limit $`21\pi^3/800`$. Even inside NTK parameterization—before entering feature-learning ($`\mu`$P) scalings where internal representations move at order one ([Yang and Hu 2021](#ref-yang2021))—ReLU gate motion introduces target-geometry-dependent inductive bias that persists at arbitrarily large width.
-4.  **Sharpness of infinite-time conditioning versus ReLU global homogeneity.** Theorem 1 also exposes a structural distinction in infinite-time generalization theory. Even for a bounded $`C^\infty`$ activation with uniformly bounded derivatives of all orders, strictly positive-definite population Grams, and exponentially rare bad initializations $`\Pr(G_m^c)\le 4N^2e^{-bm}`$, rare convergent interpolating seeds can force the unconditional infinite-time contrast to have infinite expectation. By contrast, the global homogeneity of ReLU yields universal polynomial all-seed length bounds ($`CB^{18}`$ in parameter length and $`CB^{37}`$ in terminal circle readout), guaranteeing unconditional integrability of the infinite-time endpoint across every measurable Clarke selection.
-
-The formal theorems use mirrored Gaussian initialization. The numerical experiments in the next section also compare independent Gaussian neurons, smooth and continuously differentiable activations, and leaky ReLU. Those comparisons measure how far the observed separation extends across models and initialization laws, while the largest mirrored-network experiment (up to $`2^{31}`$ neurons) tests the quantitative accuracy of the face-integral coefficient alongside its sampling and integration uncertainties.
-
-All mathematical theorems and intermediate bounds are machine-checked in Lean 4 and Mathlib ([Moura and Ullrich 2021](#ref-demoura2021); [The mathlib Community 2020](#ref-mathlib2020)), eliminating unverified asymptotic heuristics across the mirrored parity cancellations, Filippov sliding moments, small-ball anticoncentration for the resonant three-node release, and finite-grid sign certificates. The [statement audit](#statement-audit) gives the Lean declaration and exact source line range for every theorem, together with the Mathlib-only comparator specification and axiom audit.
+*Proof.* Every row of the $`3\times3`$ circulant matrix $`A^*`$ has one diagonal entry $`D/3`$ and two equal off-diagonal entries $`E/3`$, so $`\mathbf 1`$ and $`(\cos u_i)_{i=0}^2`$ are eigenvectors with eigenvalues $`(D+2E)/3`$ and $`(D-E)/3`$. Solving $`\dot r^*=-A^* r^*`$ from $`r^*(0)=-y`$ gives the displayed formula. Because $`\sum_{i=0}^2\cos u_i=0`$, the cosine mode contributes zero to the circle average $`q^* r^*`$, leaving $`c_3(\infty)`$ independent of $`\beta`$. <span class="qed">□</span>
 
 <a id="smooth-proof"></a>
 
-## The inverse-width law
+## Proof of Theorem 1: Smooth and frozen inverse-width laws
 
-[Theorem 1](#manuscript--theorem-1.-smooth-activations-and-globally-frozen-relu-gates) compares the trained circle mean with two kernel predictions. First fix the initial draw. On an event of high probability, training changes the circle mean by at most order $`1/m`$ relative to the prediction of that draw’s initial kernel, with a prefactor that has bounded expectation. The initial kernel itself fluctuates on the scale $`1/\sqrt m`$. Its linear contribution disappears when we take the signed mean over draws. Together these estimates control $`S_m(t)=c_N(t)-s_m(t)`$. Fix an odd grid size $`N\ge3`$ and labels with $`Q_Ny=1`$. Both rate copies start from the same $`L=m/2`$ independent Gaussian triples and their reflections. In the smooth case $`\sigma\in C^3(\mathbb R)`$ has bounded first, second and third derivatives and both population Grams are positive definite.
-
-<a id="smooth-proof--the-sample-kernel-along-gradient-flow"></a>
-
-### The sample kernel along gradient flow
-
-Fix one of the hidden learning rates $`\tau\in\{1/2,2\}`$. Write $`r_i(t)=f_t(x_i)-y_i`$, $`Y(t)=Q f_t`$ and $`\langle u,v\rangle_N=N^{-1}\sum_i u_i v_i`$. The tangent kernel $`K_t(x,x')`$ is the inner product of the two parameter gradients of $`f_t`$, with hidden coordinates weighted by $`\tau`$. Define the operator $`A_t`$ and row $`q_t`$ by
+Throughout this section fix an odd integer $`N\ge3`$, labels $`y\in\mathbb R^N`$ with $`Q_Ny=1`$, and width $`m=2L`$. For either a bounded-$`C^3`$ smooth activation $`\sigma`$ with positive-definite population Gram $`A^*`$ at $`\tau\in\{1/2,2\}`$ or globally frozen ReLU, write $`\langle u,v\rangle_N=N^{-1}\sum_{i=0}^{N-1}u_iv_i`$, $`\|v\|_N^2=\langle v,v\rangle_N`$, $`K_t(x,x')`$ for the empirical tangent kernel weighted by $`\tau`$ on hidden coordinates, and
 ``` math
- (A_t v)_i=\frac1N\sum_j K_t(x_i,x_j)v_j,\qquad
- q_t v=\frac1N\sum_j Q_x K_t(x,x_j)v_j .
+(A_t v)_i=\frac1N\sum_{j=0}^{N-1} K_t(x_i,x_j)v_j,
+\qquad q_t v=\frac1N\sum_{j=0}^{N-1} Q_x K_t(x,x_j)v_j.
 ```
-Differentiating the predictions along gradient flow gives $`\dot r=-A_t r`$ and $`\dot Y=-q_t r`$, with $`r(0)=-y`$ and $`Y(0)=0`$. The angular integral defining $`q_t`$ uses the same feature as the network. For globally frozen ReLU the feature at $`x`$ is $`\mathbf{1}_{\{w(0)\cdot x>0\}}\,w(t)\cdot x`$ throughout training and evaluation. The initial indicator is a constant when differentiating the parameter at time $`t`$. [Integrated readout equations](../formal/SmoothReadout.lean#L163-L191)
 
-Choose $`\lambda>0`$ below the least eigenvalue of both population training operators. For frozen ReLU, positivity follows from the sampled circle spectrum. To obtain a gap along the trajectories, consider the contribution from pairs whose initial norm lies below a fixed cutoff. Each omitted pair contributes a positive semidefinite matrix to the full Gram, and as the cutoff increases the expected retained Gram tends entrywise to the population Gram. Choose a cutoff preserving a gap at both rates. The retained entries are bounded independent-pair averages. Concentration at each entry and a union bound over the two rates and $`N^2`$ entries give a common measurable event $`G_m`$ satisfying, for sufficiently large even $`m`$,
+<a id="smooth-proof--lem-coercivity"></a>
+
+**Lemma 4.1 (Readout ODE, bounded-neuron coercivity event, and interpolation).** For every mirrored draw and either model (smooth or globally frozen ReLU), the grid residual $`r(t)=f_{\theta(t)}|_{\mathrm{grid}}-y`$ and circle readout $`Y(t)=Qf_{\theta(t)}`$ satisfy
 ``` math
- \mathbb P(G_m^c)\le 4N^2e^{-bm}
+\dot r(t)=-A_t r(t),\qquad \dot Y(t)=-q_t r(t),\qquad r(0)=-y,\qquad Y(0)=0.
 ```
-for some $`b>0`$. All neurons still take part in the flow. [Bounded-neuron concentration](../formal/SmoothCoercivity.lean#L289-L362)
+Moreover, let $`\lambda>0`$ be strictly below the least eigenvalue of $`A^*`$ at both rates $`\tau\in\{1/2,2\}`$, and set $`k=\lambda/4`$. There exists $`b>0`$ such that for all sufficiently large even $`m=2L`$, there is a common measurable seed event $`G_m`$ satisfying $`\Pr(G_m^c)\le 4N^2e^{-bm}`$ and $`\Pr(G_m)\ge1/2`$ on which, at both rates $`\tau\in\{1/2,2\}`$ and all $`t\ge0`$:
 
-While the retained neurons stay in a fixed neighborhood of their initial parameters, their Gram, and hence the full Gram, has gap at least $`k=\lambda/4`$. The residual equation gives $`\|r(t)\|_N\le e^{-kt}\|y\|_N`$, with $`\|v\|_N^2=\langle v,v\rangle_N`$. Each retained neuron has speed at most $`Cm^{-1/2}\|r(t)\|_N`$ there. Its integrated displacement is therefore too small to reach the boundary when $`m`$ is large. This proves the gap and decay estimates for all time on $`G_m`$. The remaining neurons satisfy an integrable speed bound with a prefactor depending on their own initial norm. Each parameter thus converges. By continuity of the predictions, $`\lim_{t\to\infty}r(t)=0`$ gives interpolation of every training label. [Continuation and interpolation](../formal/SmoothInterpolation.lean#L142-L154)
+1.  $`\langle v, A_t v\rangle_N\ge k\|v\|_N^2`$ for all $`v\in\mathbb R^N`$;
+2.  $`\|r(t)\|_N\le e^{-kt}\|y\|_N`$;
+3.  every neuron parameter converges as $`t\to\infty`$, the limit interpolates all labels ($`r(\infty)=0`$), and $`Y(t)`$ converges to a finite limit $`Y(\infty)`$. [Integrated readout equations](../formal/SmoothReadout.lean#L163-L191) · [Bounded-neuron concentration](../formal/SmoothCoercivity.lean#L289-L362) · [Continuation and interpolation](../formal/SmoothInterpolation.lean#L142-L154)
 
-To see why the kernel moves only at second order, write $`J(a,w)=(-a,w)`$. A single-neuron kernel contribution at $`x,x'`$ is a product of feature values plus $`\tau a^2`$ times the inner product of their hidden gradients. Both terms are even under $`J`$. For any prescribed residual, $`J`$ preserves the readout velocity and reverses the hidden velocity. The resulting first variation of the kernel changes sign. The two variations therefore cancel for every value of the shared residual, including the evolving residual of the actual network. Integration over a query angle preserves the identity. [Mirrored first variations](../formal/MirrorParity.lean#L498-L580)
+*Proof.* Differentiating $`f_{\theta(t)}(x)`$ along the gradient flow yields $`\dot r=-A_t r`$ and $`\dot Y=-q_t r`$; in the globally frozen model the initial indicator $`\mathbf 1_{\{w_k(0)\cdot x>0\}}`$ is constant in $`t`$, so differentiating under the circle integral applies across the finite measurable hemisphere partition.
 
-For a smooth activation, Taylor expansion along the parameter displacements uses the bounds on $`\sigma',\sigma'',\sigma'''`$. With frozen gates each feature is linear in its current hidden vector. In either case, the pair remainder carries two powers of $`m^{-1/2}\int\|r\|_N\,dt`$. Let $`M_d=L^{-1}\sum_{j=1}^L(1+\|p_j(0)\|_\infty)^d`$ for the independent triples $`p_j(0)`$. On $`G_m`$ the resulting uniform bounds on $`\|A_t-A_0\|`$ and $`\|q_t-q_0\|`$ are $`CM_4/m`$. To pass from these operator estimates to $`Y`$, put $`p=q_0A_0^{-1}`$. Then
+For frozen ReLU, strict positivity of $`A^*`$ follows from Proposition 3.1. Truncate the pair sum in $`A_0`$ to pairs with initial norm below a fixed cutoff $`R`$; omitted pairs contribute a positive semidefinite matrix, and the expected retained Gram tends entrywise to $`A^*`$ as $`R\to\infty`$, so a fixed $`R`$ preserves a positive gap at both rates. Because the retained entries are bounded independent averages over $`L=m/2`$ pairs, sub-Gaussian concentration and a union bound over both rates and $`N^2`$ entries produce $`G_m`$ with $`\Pr(G_m^c)\le 4N^2e^{-bm}`$ on which the retained initial Gram has gap at least $`\lambda/2`$.
+
+By continuity, while every retained neuron remains inside a fixed neighborhood of its initialization, the retained (and hence full) Gram $`A_t`$ maintains gap $`\ge k=\lambda/4`$. This implies $`\frac{d}{dt}\|r\|_N^2=-2\langle r,A_t r\rangle_N\le -2k\|r\|_N^2`$, hence $`\|r(t)\|_N\le e^{-kt}\|y\|_N`$ and $`\int_0^t\|r(s)\|_N\,ds\le\|y\|_N/k`$. Since each retained neuron has speed at most $`C m^{-1/2}\|r(t)\|_N`$, its total displacement is strictly smaller than the neighborhood radius for large $`m`$, closing the bootstrap for all $`t\ge0`$. Every non-retained neuron likewise satisfies an integrable speed bound weighted by its own initial norm, so every parameter converges and continuity gives $`r(\infty)=0`$ and convergence of $`Y(t)`$. <span class="qed">□</span>
+
+<a id="smooth-proof--lem-mirror-motion"></a>
+
+**Lemma 4.2 (Mirrored first-variation cancellation and inverse-width kernel comparison).** Let $`M_d=L^{-1}\sum_{j=1}^L(1+\|p_j(0)\|_\infty)^d`$ for the $`L`$ independent initial triples $`p_j(0)=(a_j,w_j)`$, and define the static predictors
 ``` math
- \frac{d}{dt}(Y-pr)=-(q_t-pA_t)r.
+\Phi_t(A,q)=q\int_0^t e^{-sA}y\,ds,\qquad \Phi_\infty(A,q)=qA^{-1}y.
 ```
-The integrand on the right vanishes at initialization because $`pA_0=q_0`$. Integrating and comparing $`r`$ with $`-e^{-tA_0}y`$ by variation of constants gives
+On the coercivity event $`G_m`$ of Lemma 4.1, there exists a constant $`C>0`$ (independent of $`m`$, $`t`$, and the draw) such that for all $`t\ge0`$,
 ``` math
- \left|Y(t)-q_0\int_0^t e^{-sA_0}y\,ds\right|
- \le \frac C m(1+M_2)M_4.
+\|A_t-A_0\|\le \frac{C M_4}{m},\qquad \|q_t-q_0\|\le \frac{C M_4}{m},
 ```
-The same estimate holds at the endpoint, with predictor $`q_0A_0^{-1}y`$. The $`M_2`$ factor bounds the initial row in $`p`$. Gaussian moments bound the expectation of $`(1+M_2)M_4`$ uniformly in width. [Moving-kernel comparison](../formal/SmoothGoodDynamics.lean#L203-L310)
-
-<a id="smooth-proof--from-a-single-draw-to-the-signed-mean"></a>
-
-### From a single draw to the signed mean
-
-Write $`\Phi_t(A,q)=q\int_0^t e^{-sA}y\,ds`$ and $`\Phi_\infty(A,q)=qA^{-1}y`$. The sample pair $`(A_0,q_0)`$ is the mean of $`L`$ independent contributions. Its difference $`\Delta`$ from the population pair $`(A^*,q^*)`$ has mean zero and $`\mathbb E\|\Delta\|^2\le C/L`$. On $`G_m`$, expand $`\Phi_t`$ at $`(A^*,q^*)`$. The linear term is a bounded functional of $`\Delta`$ and the remainder is at most $`C\|\Delta\|^2`$, uniformly in $`t`$. At the endpoint this follows from the inverse identity. At finite time it follows by applying variation of constants twice and integrating the exponentially decaying kernels. The full expectation of the linear term is zero. Its integral on $`G_m`$ equals minus its integral on $`G_m^c`$, which Cauchy–Schwarz bounds by $`C L^{-1/2}\Pr(G_m^c)^{1/2}`$. Thus even the restricted signed mean differs from the population prediction, weighted by $`\Pr(G_m)`$, by at most $`C/m`$. [Static Taylor estimate](../formal/SmoothStaticTaylor.lean#L469-L616)
-
-Rotational invariance makes the population angular row constant and the constant vector an eigenvector of $`A^*`$. Thus each population prediction depends on $`y`$ only through $`Q_Ny=1`$. Their slow-minus-fast difference, multiplied by $`N^2`$, gives $`c_N(t)`$. Combining the two comparisons at $`t=\infty`$ and dividing by $`\Pr(G_m)\ge 1/2`$ gives $`|c_N(\infty)-s_{m\mid G_m}(\infty)|\le C/m`$. The conditioning uses the same event at both rates. [Population slope](../formal/SmoothPopulationSlope.lean#L215-L295) · [Two-rate expectation](../formal/SmoothGoodMean.lean#L99-L130)
-
-At finite time we can also integrate over exceptional draws. The decrease in loss bounds the integral of the squared parameter speed, weighting hidden velocities by $`1/\tau`$. Since $`f_0=0`$, the initial loss is deterministic. Cauchy–Schwarz therefore bounds the Euclidean parameter displacement through time $`t`$ by $`C\sqrt t`$. The first-derivative bound and the initial Gaussian moments give a root-mean-square bound $`C(1+t)`$ for the error in the two-rate prediction. Its integral on $`G_m^c`$ has magnitude at most $`C(1+t)e^{-bm/2}`$, which is at most $`C'/m`$ for $`0\le t\le e^{bm/4}`$. Increasing the constant to cover the finitely many smaller widths proves the unconditional bound on this entire window for every $`L\ge1`$. [Energy estimate](../formal/SmoothEnergy.lean#L340-L467) · [Finite-time law](../formal/SmoothBiasTheorem.lean#L38-L175)
-
-<a id="smooth-proof--finite-parameter-length-for-frozen-and-live-relu"></a>
-
-### Finite parameter length for frozen and live ReLU
-
-For the frozen endpoint we need a bound on exceptional draws that is uniform in elapsed time. The same argument will give an endpoint for every live ReLU trajectory in [Theorem 2](#manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates). Rescale $`v_j=w_j/\sqrt\tau`$ and let $`\nu=\big(\sum_j(\dot a_j^2+\|\dot v_j\|^2)\big)^{1/2}`$. The loss $`\ell=\|r\|_2^2/(2N)`$ satisfies $`-\dot\ell=\nu^2`$ almost everywhere. To control the length $`\int_0^\infty\nu\,dt`$, we estimate the speed near the finitely many loss values at which it can approach zero.
-
-Group the hidden vectors by their signs on the training nodes, keeping zero projections as a separate sign. The regular circle grid has at most $`4N+1`$ patterns, counting sectors, rays and the origin. At almost every time an absolutely continuous scalar projection has derivative zero on its zero set. Hence the live hidden velocity is tangent to its current stratum, including at times spent on a face. Let $`U_g`$ have orthonormal columns spanning this tangent space, $`b_j=U_g^\top v_j`$, and let $`B_g`$ send $`b_j`$ to the vector of active training projections of $`\sqrt\tau U_g b_j`$. For frozen training the group is the initial mask and the hidden tangent space is the full plane. In both cases,
+and uniformly for all $`t\in[0,\infty]`$,
 ``` math
- \dot a_j=-\frac{\langle B_gb_j,r\rangle}{N\sqrt m},
- \qquad U_g^\top\dot v_j=-\frac{a_j B_g^\top r}{N\sqrt m}.
+\big|Y(t)-\Phi_t(A_0,q_0)\big|\le \frac{C}{m}(1+M_2)M_4.
 ```
-These identities hold almost everywhere, allowing changes of stratum and simultaneous zeros. They preserve $`a_j^2-\|v_j\|^2`$. [Physical tangent equations](../formal/StrataDynamics.lean#L700-L740) · [Circle patterns](../formal/StrataPalette.lean#L428-L454)
+[Mirrored first variations](../formal/MirrorParity.lean#L498-L580) · [Moving-kernel comparison](../formal/SmoothGoodDynamics.lean#L203-L310)
 
-Let $`A_g=(\sum_{j\in g}a_j^2)^{1/2}`$ and $`F_g=B_g\sum_{j\in g}a_jb_j/\sqrt m`$. The equations give $`A_g\|B_g^\top r\|_2\le N\sqrt m\,\nu`$ and $`|\langle r,F_g\rangle|\le N A_g\nu`$. Balance also gives $`\|F_g\|_2\le M A_g`$ whenever $`A_g\le1`$, with $`M`$ controlled by the initial parameters. If $`0<\nu<1`$, divide $`[1/4,3/8]`$ into $`G+1`$ equal intervals, where $`G`$ is the number of group indices. For some $`p`$ and $`d=1/[8(G+1)]`$, every amplitude is either at least $`\nu^p`$ (a strong group) or at most $`\nu^{p+d}`$ (a weak group). Let $`S`$ be the sum of the ranges of $`B_g`$ for the strong groups and put $`r_*=-P_{S^\perp}y`$. Only finitely many $`S`$ occur. The force bound controls $`\|P_Sr\|_2`$ by a multiple of $`\nu^{1-p}`$. The weak groups have total output of order $`\nu^{p+d}`$. The constants here may depend on width and initial size. [Amplitude separation](../formal/StrataGap.lean#L62-L149)
+*Proof.* Consider the mirror involution $`J(a,w)=(-a,w)`$. A single-neuron kernel atom $`K_\tau(x,x';a,w)`$ is even under $`J`$, whereas for any shared residual $`r`$ the velocity field satisfies $`v(J p)=-J v(p)`$ (preserving readout velocity and reversing hidden velocity). Hence the directional derivative of $`K_\tau(x,x';p)+K_\tau(x,x';Jp)`$ vanishes identically at initialization for every shared residual $`r`$, including along the actual nonlinear flow and after circle integration in $`x`$.
 
-For a weak group with $`B_g^\top r_*\ne0`$, finiteness supplies a positive lower bound on this nonzero force. At sufficiently small speed $`r`$ is close enough to $`r_*`$ that $`A_g=O(\nu)`$ for every such group. The other weak outputs are orthogonal to $`r_*`$. Writing $`e=r-r_*`$ and $`W`$ for the sum of all weak outputs gives $`e=P_Sr+P_{S^\perp}W`$. In the resulting square identity the mixed term $`\langle P_Sr,W\rangle`$ is $`O(\nu^{1+d})`$. The bounds on $`\langle r,F_g\rangle`$ control the other terms, with the $`O(\nu)\|e\|_2`$ term absorbed into the square. Together they give $`|\ell-\|r_*\|_2^2/(2N)|\le K\nu^{1+d}`$. Each possible level thus produces an integrable power $`|\ell-c|^{-1/(1+d)}`$ in the length integral because, wherever $`\nu>0`$, $`\nu\,dt=-d\ell/\nu`$. Above the small-speed cutoff, dissipation bounds length directly by the initial loss divided by that cutoff. [Finite levels and gradient bound](../formal/StrataProjection.lean#L469-L547) · [Integration against loss decrease](../formal/StrataLength.lean#L256-L364)
+Expanding each pair contribution along its parameter displacement—using the uniform bounds on $`\sigma',\sigma'',\sigma'''`$ in the smooth case and exact linearity of frozen features in $`w`$ in the frozen case—leaves a quadratic remainder carrying two factors of $`m^{-1/2}\int_0^t\|r(s)\|_N\,ds`$. On $`G_m`$, Lemma 4.1 bounds $`\int_0^\infty\|r(s)\|_N\,ds\le\|y\|_N/k`$, giving $`\|A_t-A_0\|\le CM_4/m`$ and $`\|q_t-q_0\|\le CM_4/m`$ uniformly in $`t\ge0`$.
 
-Return to the original parameters $`\theta=(a_j,w_j)_{j=1}^m`$ and put $`B=1+m+\|\theta(0)\|_\infty`$. The force constant $`N\sqrt m`$ and the weak-group bound $`M`$ are at most $`CB^2`$. The initial loss is at most $`CB^6`$. The reciprocal of the small-speed cutoff is at most $`CB^8`$, and the coefficient of the integrable power is at most $`CB^{12}`$. Together these estimates bound the total weighted length by $`CB^{18}`$. Each coordinate converges and its terminal magnitude is at most $`CB^{18}`$ after adjusting $`C`$ for the fixed rate. The network output is quadratic in parameter size, so $`m\le B`$ gives an absolute terminal circle mean at most $`CB^{37}`$. Here $`C`$ can depend on $`N,y,\tau`$. Gaussian moments now bound the frozen endpoint in root mean square by a polynomial in $`m`$. Its integral over $`G_m^c`$ is $`O(1/m)`$, giving the unconditional signed endpoint estimate. The length argument supplies convergence at every initialization. Interpolation on $`G_m`$ follows from the earlier residual estimate. [Physical length and endpoint](../formal/StrataEndpoint.lean#L485-L511) · [Frozen endpoint moments](../formal/FrozenEndpointMoment.lean#L188-L267)
+Now set $`p=q_0 A_0^{-1}`$, so that $`pA_0=q_0`$ and $`\|p\|\le C M_2`$. Along the flow,
+``` math
+\frac{d}{dt}\big(Y(t)-p\,r(t)\big)=-(q_t-pA_t)r(t)=-\big((q_t-q_0)-p(A_t-A_0)\big)r(t).
+```
+Integrating from $`0`$ to $`t`$ (or $`\infty`$) and comparing $`r(t)`$ with $`-e^{-tA_0}y`$ by variation of constants bounds $`|Y(t)-\Phi_t(A_0,q_0)|`$ by $`C(1+\|p\|)(\|A_t-A_0\|+\|q_t-q_0\|)\int_0^\infty\|r\|_N\,ds\le C'(1+M_2)M_4/m`$. <span class="qed">□</span>
 
-<a id="smooth-proof--a-smooth-activation-with-a-nonintegrable-endpoint"></a>
+<a id="smooth-proof--prop-smooth-bias"></a>
 
-### A smooth activation with a nonintegrable endpoint
+**Proposition 4.3 (Static Taylor cancellation, conditional endpoint bias, and exponential-window law).** Under the hypotheses of Lemma 4.1, there exist constants $`b,c,C>0`$ independent of width and time such that:
 
-On three nodes take $`y_i=1+\cos(2\pi i/3)`$. The example uses a central smooth bump of positive mass and disjoint bumps at $`R_k=1000\cdot10^k`$. Near $`R_k`$ the activation is affine with height $`\delta_k=e^{-R_k^4}`$ and slope $`\delta_k^3`$. Fixed smooth cutoffs bound every derivative uniformly. Open sets of hidden vectors, each of positive Gaussian probability, activate the central bump at just one of the three nodes, giving a positive definite population Gram. [Activation](../formal/ActivationBands.lean#L28-L297) · [Gram witness](../formal/CounterPopulationGram.lean#L149-L167)
+1.  for all sufficiently large even $`m`$, $`|c_N(\infty)-s_{m\mid G_m}(\infty)|\le C/m`$;
+2.  for every positive even $`m=2L`$ and every deterministic $`0\le T\le e^{cm}`$, $`|S_m(T)|\le C/m`$. [Static Taylor estimate](../formal/SmoothStaticTaylor.lean#L469-L616) · [Population slope](../formal/SmoothPopulationSlope.lean#L215-L295) · [Two-rate expectation](../formal/SmoothGoodMean.lean#L99-L130) · [Energy estimate](../formal/SmoothEnergy.lean#L340-L467) · [Finite-time law](../formal/SmoothBiasTheorem.lean#L38-L175)
 
-At width $`m=6b`$, $`b\ge8`$, assign $`b`$ mirrored pairs to each node. A Gaussian box places their hidden vectors near $`R_kx_i`$ and bounds their initial readout weights. On this box the three training groups decouple, stay in their affine bands and converge to interpolating endpoints. At both rates the final readout weights reach scale $`\delta_k^{-1}`$. The fast rate increases the hidden radius farther, by an amount bounded below at fixed width. At radius $`\rho`$ the angular density of a fixed projection $`u`$ is $`1/(\pi\sqrt{\rho^2-u^2})`$. Its decrease in $`\rho`$ makes the circle average of the central bump decrease. The earlier bumps reinforce that decrease and the current bump perturbs its derivative by only $`O(\delta_k)`$. Accounting for the difference in terminal readout weights leaves a slow-minus-fast circle contrast at least $`c_m/(\delta_kR_k^2)`$. The boxes have mass at least $`c'_m e^{-C_mR_k^2}`$. Summing over $`k`$ gives an infinite integral of the positive part on convergent, interpolating draws. This smooth activation satisfies both the finite-time and conditional endpoint laws. Its unconditional endpoint contrast is nonintegrable. [Radial estimate](../formal/CounterRadialDrop.lean#L68-L100) · [Signed Gaussian endpoint](../formal/SmoothCounterexampleLink.lean#L219-L317)
+*Proof.* Write $`\Delta=(A_0-A^*,q_0-q^*)`$. Because $`(A_0,q_0)`$ is the average of $`L`$ independent Gaussian pair atoms, $`\mathbb E[\Delta]=0`$ and $`\mathbb E[\|\Delta\|^2]\le C/L`$. Expanding $`\Phi_t(A_0,q_0)`$ about $`(A^*,q^*)`$ on $`G_m`$ (using the resolvent identity at $`t=\infty`$ and iterated variation of constants at finite $`t`$) gives
+``` math
+\Phi_t(A_0,q_0)-\Phi_t(A^*,q^*)=\mathcal L_t(\Delta)+R_t(\Delta),
+\qquad |R_t(\Delta)|\le C\|\Delta\|^2,
+```
+where $`\mathcal L_t`$ is a bounded linear functional independent of the draw. Since $`\mathbb E[\mathcal L_t(\Delta)]=0`$, Cauchy–Schwarz on $`G_m^c`$ yields
+``` math
+\big|\mathbb E[\mathcal L_t(\Delta)\mathbf 1_{G_m}]\big|=\big|\mathbb E[\mathcal L_t(\Delta)\mathbf 1_{G_m^c}]\big|\le C L^{-1/2}\Pr(G_m^c)^{1/2}\le C' e^{-bm/2}.
+```
+Combining this with $`\mathbb E[|R_t(\Delta)|\mathbf 1_{G_m}]\le C/L`$ and Lemma 4.2 (using uniform Gaussian moment bounds for $`\mathbb E[(1+M_2)M_4]`$) bounds $`|\mathbb E[(Y(t)-\Phi_t(A^*,q^*))\mathbf 1_{G_m}]|`$ by $`C/m`$ at each rate. By rotational invariance, $`\Phi_t(A^*,q^*)`$ depends on $`y`$ only through $`Q_Ny=1`$, so taking $`N^2`$ times the slow-minus-fast difference and dividing by $`\Pr(G_m)\ge1/2`$ at $`t=\infty`$ proves (1).
+
+For (2), note that $`\frac{d}{dt}\mathcal L(\theta(t))=-\sum_k(\dot a_k^2+\|\dot w_k\|_2^2/\tau)`$ and $`\mathcal L(\theta(0))=\|y\|_N^2/2`$ is deterministic. By Cauchy–Schwarz, Euclidean parameter displacement over $`[0,T]`$ is bounded by $`C\sqrt T`$, which together with the first-derivative bound and Gaussian moments gives an all-seed $`L^2`$ bound $`\mathbb E[(D_m(T)-c_N(T))^2]^{1/2}\le C(1+T)`$. Cauchy–Schwarz on $`G_m^c`$ then bounds the omitted expectation by $`C(1+T)e^{-bm/2}\le C'/m`$ uniformly for $`0\le T\le e^{bm/4}`$. Adjusting $`C`$ to cover the finitely many smaller widths $`L\ge1`$ establishes (2). <span class="qed">□</span>
+
+<a id="smooth-proof--prop-strata-length"></a>
+
+**Proposition 4.4 (Universal polynomial length bounds and unconditional frozen-ReLU endpoint law).** Fix $`N\ge1`$, $`y\in\mathbb R^N`$, and $`\tau>0`$. For either the globally frozen or live ReLU model, put $`B=1+m+\|\theta(0)\|_\infty`$ and $`\|v\|_\tau^2=\sum_k(v_{a_k}^2+\|v_{w_k}\|_2^2/\tau)`$.
+
+1.  There exists $`C=C(N,y,\tau)>0`$ independent of width $`m`$ and initial state $`\theta(0)`$ such that every global Clarke trajectory satisfies $`\int_0^\infty\|\dot\theta(t)\|_\tau\,dt\le CB^{18}`$, converges in parameter space to a finite limit $`\theta(\infty)`$ with $`\|\theta(\infty)\|_\infty\le CB^{18}`$, and has circle readout converging to $`Y(\infty)`$ with $`|Y(\infty)|\le CB^{37}`$.
+2.  When $`N\ge3`$ is odd and $`Q_Ny=1`$, the globally frozen ReLU model satisfies the unconditional endpoint law $`|S_m(\infty)|\le C/m`$ for every positive even width $`m=2L`$. [Physical tangent equations](../formal/StrataDynamics.lean#L700-L740) · [Circle patterns](../formal/StrataPalette.lean#L428-L454) · [Amplitude separation](../formal/StrataGap.lean#L62-L149) · [Finite levels and gradient bound](../formal/StrataProjection.lean#L469-L547) · [Integration against loss decrease](../formal/StrataLength.lean#L256-L364) · [Physical length and endpoint](../formal/StrataEndpoint.lean#L485-L511) · [Frozen endpoint moments](../formal/FrozenEndpointMoment.lean#L188-L267)
+
+*Proof.* Rescale $`v_j=w_j/\sqrt\tau`$ and write $`\nu=\big(\sum_j(\dot a_j^2+\|\dot v_j\|_2^2)\big)^{1/2}`$, so that $`\ell=\|r\|_2^2/(2N)`$ satisfies $`-\dot\ell=\nu^2`$ almost everywhere. Partition hidden vectors by their sign-and-zero pattern on the training grid (at most $`G\le 4N+1`$ strata: sectors, rays, and origin; for frozen training, the initial mask with full-plane tangent space). Because an absolutely continuous scalar projection has zero derivative almost everywhere on its zero set, the hidden velocity is tangent to its current stratum almost everywhere. Letting $`U_g`$ have orthonormal columns spanning the stratum tangent space, $`b_j=U_g^\top v_j`$, and $`B_g`$ map $`b_j`$ to the active grid projections of $`\sqrt\tau U_g b_j`$, one obtains almost everywhere
+``` math
+\dot a_j=-\frac{\langle B_g b_j,r\rangle}{N\sqrt m},
+\qquad U_g^\top\dot v_j=-\frac{a_j B_g^\top r}{N\sqrt m},
+```
+preserving the balance invariant $`a_j^2-\|v_j\|_2^2`$.
+
+Define $`A_g=(\sum_{j\in g}a_j^2)^{1/2}`$ and $`F_g=B_g\sum_{j\in g}a_j b_j/\sqrt m`$. The group equations imply $`A_g\|B_g^\top r\|_2\le N\sqrt m\,\nu`$ and $`|\langle r,F_g\rangle|\le NA_g\nu`$, while balance bounds $`\|F_g\|_2\le M A_g`$ whenever $`A_g\le1`$ with $`M\le CB^2`$. For $`0<\nu<1`$, dividing $`[1/4,3/8]`$ into $`G+1`$ subintervals of width $`d=1/[8(G+1)]`$ yields an exponent $`p`$ separating all strata into *strong* groups ($`A_g\ge\nu^p`$) and *weak* groups ($`A_g\le\nu^{p+d}`$). Let $`S`$ be the sum of the ranges of $`B_g`$ over strong groups and set $`r_*=-P_{S^\perp}y`$ (ranging over finitely many possible subspaces $`S`$). Then $`\|P_S r\|_2\le C\nu^{1-p}`$, weak groups with $`B_g^\top r_*\ne0`$ satisfy $`A_g=O(\nu)`$ below a small-speed cutoff $`\delta`$, and the remaining weak outputs are orthogonal to $`r_*`$. Expanding $`e=r-r_*=P_S r+P_{S^\perp}W`$ yields the Łojasiewicz-type level inequality
+``` math
+\Big|\ell-\frac{\|r_*\|_2^2}{2N}\Big|\le K\nu^{1+d}
+```
+whenever $`\nu\le\delta`$. Tracking polynomial powers of $`B`$ gives $`\mathcal L(\theta(0))\le CB^6`$, $`\delta^{-1}\le CB^8`$, and $`K^{1/(1+d)}\le CB^{12}`$. Integrating $`\nu\,dt=-d\ell/\nu`$ against the finitely many critical levels (integrable since $`1/(1+d)<1`$) and using $`\ell(0)/\delta`$ on $`\{\nu>\delta\}`$ bounds the total length by $`CB^{18}`$. Since the network output is quadratic in $`\theta`$ and $`m\le B`$, we obtain $`|Y(\infty)|\le CB^{37}`$, proving (1).
+
+For (2), Gaussian moments of $`B^{37}`$ bound the frozen endpoint error in $`L^2`$ by $`C L^{38}`$. Since $`\Pr(G_m^c)\le 4N^2e^{-bm}`$, Cauchy–Schwarz on $`G_m^c`$ adds at most $`C L^{38}e^{-bm/2}=O(1/m)`$ to the restricted bound of Proposition 4.3, yielding $`|S_m(\infty)|\le C/m`$ for all $`L\ge1`$. <span class="qed">□</span>
+
+<a id="smooth-proof--prop-counterexample"></a>
+
+**Proposition 4.5 (Nonintegrable infinite-time contrast for a bounded smooth activation).** On $`N=3`$ with $`y_i=1+\cos(2\pi i/3)`$, there exists $`\sigma\in C^\infty(\mathbb R)`$ with all derivatives uniformly bounded and strictly positive-definite population Grams at $`\tau\in\{1/2,2\}`$ such that for every integer $`b\ge8`$ (width $`m=6b`$), there is a measurable event $`E_b`$ of Gaussian draws on which both rates converge and interpolate, yet
+``` math
+\mathbb E\big[(D_{6b}(\infty))_+\,\mathbf 1_{E_b}\big]=+\infty,
+```
+and in particular $`D_{6b}(\infty)`$ is not integrable. [Activation](../formal/ActivationBands.lean#L28-L297) · [Gram witness](../formal/CounterPopulationGram.lean#L149-L167) · [Radial estimate](../formal/CounterRadialDrop.lean#L68-L100) · [Signed Gaussian endpoint](../formal/SmoothCounterexampleLink.lean#L219-L317)
+
+*Proof.* Construct $`\sigma(u)=\psi_0(u)+\sum_{k=0}^\infty \psi_k(u)`$ from a central smooth bump $`\psi_0`$ of positive mass and disjoint smooth bands $`\psi_k`$ centered at $`R_k=1000\cdot 10^k`$, where $`\psi_k`$ is affine near $`R_k`$ with height $`\delta_k=e^{-R_k^4}`$ and slope $`\delta_k^3`$, multiplied by fixed smooth cutoffs so that $`\sup_u|\sigma^{(n)}(u)|<\infty`$ for every $`n\ge0`$. Open sets of hidden vectors activating $`\psi_0`$ at only one of the three grid nodes have positive Gaussian probability and certify strict positive definiteness of $`A^*`$ at both rates.
+
+At width $`m=6b`$ ($`b\ge8`$), assign $`b`$ mirrored pairs to each grid node and let $`E_b=\bigcup_{k=0}^\infty B_{b,k}`$ where the disjoint Gaussian box $`B_{b,k}`$ places the hidden vectors of node $`i`$’s group near $`R_k x_i`$ and keeps initial readout weights bounded. On $`B_{b,k}`$ the three groups decouple, stay inside their affine bands for all $`t\ge0`$, and converge to interpolating endpoints whose readout weights reach scale $`\delta_k^{-1}`$ while the fast rate ($`\tau=2`$) pushes the hidden radius strictly farther than the slow rate ($`\tau=1/2`$) by an amount bounded below at fixed $`b`$. Because the angular pushforward density of $`w\cdot x(u)`$ at radius $`\rho`$ is $`(\pi\sqrt{\rho^2-u^2})^{-1}`$, which decreases in $`\rho`$, the circle average of $`\psi_0`$ and earlier bumps decreases strictly with $`\rho`$, while the current band perturbs the radial derivative by only $`O(\delta_k)`$. Accounting for terminal readout differences yields $`D_{6b}(\infty)\ge c_b/(\delta_k R_k^2)`$ on $`B_{b,k}`$, while $`\Pr(B_{b,k})\ge c_b' e^{-C_b R_k^2}`$. Since $`\delta_k^{-1}=e^{R_k^4}`$ dominates $`e^{C_b R_k^2}`$, summing over $`k`$ yields $`\mathbb E[(D_{6b}(\infty))_+\mathbf 1_{E_b}]=+\infty`$. <span class="qed">□</span>
+
+*Proof of Theorem 1.* Part (1) follows from Lemma 4.1 and Proposition 4.3 (with global existence of measurable ODE flows given by Picard–Lindelöf continuation on the smooth vector field). Part (2) follows from Proposition 4.3 and Proposition 4.4(2). Part (3) is Proposition 4.4(1). Part (4) is Proposition 4.5, whose activation satisfies all hypotheses of part (1). <span class="qed">□</span>
 
 <a id="relu-proof"></a>
 
-## The moving-gate coefficient
+## Proofs of Theorems 2 and 3: Moving ReLU gates
 
-The difference between live and frozen ReLU comes from a thin strip around each training face. On the event estimated below, a neuron of bounded initial size moves by $`O(m^{-1/2})`$. Away from these strips its mirrored partner cancels the first variation. Within a strip, a switch from zero to one at $`x_i`$ changes the single-neuron derivative with respect to $`w_j`$ by $`a_jx_i`$, an order-one jump for a typical readout weight. The corresponding jump in the network output Jacobian is $`a_jx_i/\sqrt m`$. A fraction of order $`m^{-1/2}`$ of the neurons start within reach of a face. [Theorem 2](#manuscript--theorem-2.-signed-endpoint-law-for-moving-relu-gates) computes their signed contribution to the final circle mean. [Theorem 3](#manuscript--theorem-3.-target-dependence-and-pure-sliding) evaluates it for the constant and mixed targets.
+Throughout this section fix an odd integer $`N\ge3`$, target $`y_i=1+\beta\cos(2\pi i/N)`$ with $`\beta\in\{0,1\}`$, hidden rate $`\tau\in\{1/2,2\}`$, total physical width $`m=2L`$, and $`\epsilon=m^{-1/2}`$. For any measurable global Clarke selection, there exists a jointly measurable representative of the admissible gates $`g_{i,k}(t)\in\partial[w_k(t)\cdot x_i]_+`$ appearing in both Jacobians of the empirical Gram $`A_t`$ and angular row $`q_t`$, so $`\dot r=-A_t r`$ and $`\dot Y=-q_t r`$ hold almost everywhere. Write $`\lambda_{0,N},\lambda_{1,N}`$ for the constant and first-cosine eigenvalues of $`A^*`$, $`r^*(t)=-e^{-tA^*}y`$, $`b_{\tau,N}=(2+\tau)/(\pi^2\lambda_{0,N})`$, and $`p=b_{\tau,N}\mathbf 1^\top/N`$, so that $`q^*=pA^*`$ and $`py=b_{\tau,N}`$.
 
-<a id="relu-proof--localization-for-the-two-rate-copies"></a>
+<a id="relu-proof--localization-centering-and-single-face-reduction"></a>
 
-### Localization for the two rate copies
+### Localization, centering, and single-face reduction
 
-Fix an odd grid size $`N\ge3`$, a hidden rate $`\tau\in\{1/2,2\}`$ and labels $`y_i=1+\beta\cos(2\pi i/N)`$ with $`\beta\in\{0,1\}`$. Put $`m=2L`$ and $`\epsilon=m^{-1/2}`$. The $`L`$ independent Gaussian triples $`(a_j,w_j)`$ give the initial pairs $`(a_j,w_j),(-a_j,w_j)`$. At either rate the network starts from zero, so the grid residual $`r=f|_{\mathrm{grid}}-y`$ starts from $`-y`$. As in the proof of [Theorem 1](#manuscript--theorem-1.-smooth-activations-and-globally-frozen-relu-gates), $`Y`$ denotes the circle mean, $`A_t`$ the grid tangent Gram divided by $`N`$, and $`q_t`$ the corresponding angular row divided by $`N`$. With the hidden contribution weighted by $`\tau`$, the flow satisfies $`\dot r=-A_t r`$ and $`\dot Y=-q_t r`$ almost everywhere.
+<a id="relu-proof--lem-relu-tracking"></a>
 
-On a training hyperplane, a gate can take any value in $`[0,1]`$ compatible with the actual velocity. A measurable representative of the gates exists for each measurable global Clarke flow. The same representative occurs in both Jacobians that form the Gram. This matters on a sliding interval, where a fractional gate can persist for positive time. The output chain rule still holds there because an absolutely continuous normal coordinate has zero derivative almost everywhere on its zero set.
+**Lemma 5.1 (High-probability localization, residual tracking, and static centering).** Set $`R_j=(a_j^2+\|w_j\|_2^2)^{1/2}`$ and define the initial near-face strip $`E_i=\{|w\cdot x_i|\le C_N\epsilon R\}`$. There exists a contraction rate $`\gamma_N>0`$ common to both copies such that for every fixed $`D>0`$ and sufficiently large $`L`$, there is a measurable localization event $`\Omega_L`$ with $`\Pr(\Omega_L^c)=O_D(m^{-D})`$ on which, for every measurable global Clarke selection:
 
-At initialization the population Gram $`A^*`$ is circulant. Let $`\lambda_{0,N},\lambda_{1,N}`$ be its constant and first cosine eigenvalues at the chosen rate. Its residual is $`r^*(t)=-e^{-tA^*}y`$. The population angular row satisfies $`q^*=pA^*`$, where $`p=b_{\tau,N}\mathbf 1^\top/N`$ and $`b_{\tau,N}=(2+\tau)/(\pi^2\lambda_{0,N})`$. Thus $`py=b_{\tau,N}`$ is the population endpoint prediction for either target.
+1.  $`\|A_t-A_0\|\le C_N\epsilon`$, $`\|r(t)\|_N\le\|y\|_N e^{-\gamma_N t}`$, and every neuron displacement is at most $`C_N\epsilon R_j`$ for all $`t\ge0`$ (hence a gate at $`x_i`$ can change only for draws in $`E_i`$);
+2.  with $`O(\epsilon)`$ initial Gram tolerance at fixed confidence, $`\|r-r^*\|_\infty+\|\dot r-\dot r^*\|_{L^\infty}=O_p(\epsilon)`$;
+3.  setting $`p_m=q_0 A_0^{-1}`$, $`Z_m=p_m y`$, $`\delta q_t=q_t-q_0`$, and $`\delta A_t=A_t-A_0`$, one has on $`\Omega_L`$
+    ``` math
+    Y(T)-Z_m=p_m r(T)-\int_0^T(\delta q_t-p_m\delta A_t)r(t)\,dt,
+    \quad \big|\mathbb E[(Z_m-py)\mathbf 1_{\Omega_L}]\big|=O_N(1/m).
+    ```
+    [Localization and residual tracking](../formal/ReLUUniformTracking.lean#L46-L103) · [Static centering](../formal/ReLUStaticCentering.lean#L80-L126)
 
-The gap of $`A^*`$ has a direct geometric explanation. If a linear combination of the hidden tangent features vanished, crossing the boundary of node $`i`$ would change it by its $`i`$th coefficient times $`x_i`$. On an odd grid distinct nodes have distinct boundary lines. Subtracting the values on neighboring sectors forces every coefficient to vanish. The spectral bound gives a contraction rate $`\gamma_N>0`$ common to both copies. While $`\int_0^t\|r(s)\|_N\,ds`$ stays bounded, Gronwall’s inequality bounds the displacement of neuron $`j`$ or its partner by $`C_N\epsilon R_j`$, where $`R_j=(a_j^2+\|w_j\|^2)^{1/2}`$. A gate at $`x_i`$ can therefore change only for draws in the initial strip $`E_i=\{|w\cdot x_i|\le C_N\epsilon R\}`$.
+*Proof.* Because $`N`$ is odd, distinct grid nodes have distinct boundary lines $`w\cdot x_i=0`$; crossing one boundary jumps a linear combination of hidden tangent features by its $`i`$th coefficient times $`x_i`$, forcing the population Gram $`A^*`$ to have a strict spectral gap $`\gamma_N>0`$. For a standard 3D Gaussian $`(a,w)`$, direction is uniform and independent of $`R`$, so $`\mathbb E[R^{2k}\mathbf 1_{|w\cdot x_i|\le\rho R}]=\rho\,\mathbb E[R^{2k}]`$ for $`0\le\rho\le1`$. Concentration of the $`L`$ independent pair draws controls total sample energy, strip energy in every $`E_i`$, and initial Gram error (to tolerance $`O(m^{-1/4})`$) outside an event of probability $`O_D(m^{-D})`$. While $`\int_0^t\|r\|_N\,ds`$ remains bounded, Gronwall’s inequality bounds each neuron’s displacement by $`C_N\epsilon R_j`$, confining gate switches to $`E_i`$ and perturbing $`A_t`$ from $`A_0`$ by at most $`C_N\epsilon`$. This preserves the spectral gap of $`A_t`$ for all $`t\ge0`$ and gives $`\|r(t)\|_N\le\|y\|_N e^{-\gamma_N t}`$, closing the bootstrap and proving (1) and (2).
 
-For $`0\le\rho\le1`$, the direction of a three-dimensional standard Gaussian is uniform and independent of its radius, so $`\mathbb E[R^{2k}\mathbf1_{|w\cdot x_i|\le\rho R}]=\rho\,\mathbb E[R^{2k}]`$. Concentration of the $`L`$ independent triples controls the sample energy, the energy in every strip and both initial Grams on one event. With initial Gram tolerance of order $`m^{-1/4}`$, its complement has probability $`O_D(m^{-D})`$ for every fixed $`D`$. On the event the changes of gates and parameters perturb the initial Gram by at most $`C_N\epsilon`$. The gap persists at large width, so $`\|r(t)\|_N\le\|y\|_Ne^{-\gamma_Nt}`$. Integration keeps the accumulated residual strictly below the bound used to estimate displacement. This closes the argument for all time. At fixed confidence one may instead take initial Gram tolerance of order $`\epsilon`$. Variation of constants and the residual equation then give $`\|r-r^*\|_\infty+\|\dot r-\dot r^*\|_{L^\infty}=O_p(\epsilon)`$ in time, with derivatives taken almost everywhere. [Localization and residual tracking](../formal/ReLUUniformTracking.lean#L46-L103)
+Integrating $`\dot Y-p_m\dot r=-(\delta q_t-p_m\delta A_t)r(t)`$ from $`0`$ to $`T`$ yields the identity in (3). Expanding $`p_m-p=(q_0-pA_0)(A^*)^{-1}+(q_0-pA_0)(A_0^{-1}-(A^*)^{-1})`$, the linear term has exact mean zero because $`q^*=pA^*`$, while on $`\Omega_L`$ the empirical inverse is bounded and both $`q_0-q^*`$ and $`A_0-A^*`$ have $`L^2`$ norm $`O(m^{-1/2})`$. Hence $`\mathbb E[(Z_m-py)\mathbf 1_{\Omega_L}]=O_N(1/m)`$. <span class="qed">□</span>
 
-<a id="relu-proof--centering-the-initial-kernel"></a>
+<a id="relu-proof--lem-relu-bulk"></a>
 
-### Centering the initial kernel
+**Lemma 5.2 (Bulk cancellation, angular-row vanishing, and single-face reduction).** Fix $`T\ge0`$. On $`\Omega_L`$, replacing $`(p_m,r)`$ by $`(p,r^*)`$ in $`\int_0^T(\delta q_t-p_m\delta A_t)r(t)\,dt`$ changes the restricted expectation by $`o(\epsilon)`$. Moreover:
 
-First remove the fluctuation already present at initialization. On the localization event put $`p_m=q_0A_0^{-1}`$ and $`Z_m=p_m y`$. Integrating $`\dot Y-p_m\dot r`$ gives the exact identity
+1.  the moving angular-row contribution satisfies $`\mathbb E\big[\big|\int_0^T\delta q_t r^*(t)\,dt\big|\mathbf 1_{\Omega_L}\big]=o(\epsilon)`$;
+2.  pairs starting in two distinct strips $`E_i\cap E_l`$ ($`i\ne l`$) have weighted mass $`O_N(\epsilon^2)`$, and off-strip pairs plus readout-squared variations in the hidden Gram contribute $`o(\epsilon)`$ in restricted mean.
+
+Consequently, up to $`o(\epsilon)`$ in restricted mean on $`[0,T]`$, the drift integral reduces to single-face changes of the hidden-layer gate in $`\delta A_t`$ multiplied by initial squared readouts. [Two-face estimate](../formal/ReLUBulkExpectation.lean#L85-L134) · [Angular-row cancellation](../formal/ReLURadialMean.lean#L74-L231)
+
+*Proof.* Because $`Q[a_j(w_j\cdot x)_+]=a_j\|w_j\|_2/\pi`$ has hidden derivative proportional to $`w_j/\|w_j\|_2`$, the scaled increment $`\delta q_t/\epsilon`$ is dominated by the empirical average of $`C_N(R^2+R^3/\|w\|_2)`$ over initial pairs. Since the planar Gaussian radial density vanishes linearly at $`\|w\|_2=0`$, $`R^3/\|w\|_2`$ has uniformly bounded $`L^{p'}`$ moments for every $`1\le p'<2`$, controlling both small hidden radii and large initial parameters. Away from the strips and origin, mirrored parity cancels all first-order terms in the readout Gram, fixed-gate hidden Gram, and angular row; across a marked face the numerator $`\tau a^2[w\cdot x_i]_+/(\pi\|w\|_2)`$ vanishes on the face and is controlled by the radial majorant, giving (1). Finally, two distinct normals $`x_i,x_l`$ span $`\mathbb R^2`$, so $`E_i\cap E_l`$ forces $`\|w\|_2\le C_N\epsilon|a|`$, giving mass $`O_N(\epsilon^2)`$, while multiplying a changed gate by $`\Delta(a^2)`$ costs one factor of $`\epsilon`$ from displacement and another from the strip, proving (2). <span class="qed">□</span>
+
+<a id="relu-proof--lem-normal-primitive"></a>
+
+**Lemma 5.3 (Scalar normal reduction and time-integrated gate-modulus identity).** Fix a training face $`w\cdot x_i=0`$ with either tangential orientation, drives $`u,s`$ as in Definition 2.3, and rescaled normal coordinate $`z=(w\cdot x_i)/(\epsilon\tau|a|)`$.
+
+1.  For any admissible two-branch scalar characteristic pair $`(X_+,X_-)`$ with gates $`(g_+,g_-)`$ starting at $`z`$ and $`h=\mathbf 1_{\{z>0\}}`$, one has the exact identity
+    ``` math
+    \begin{aligned}
+    \int_0^T\Big[\big(\tfrac{s}{2}-u\big)(g_++g_--2h)-s(g_+^2+g_-^2-2h)\Big]\,dt
+    &=(2h-1)\int_0^T(u+s h)\,dt \\
+    &\quad-\tfrac12\big(|X_+(T)|-|X_-(T)|\big).
+    \end{aligned}
+    ```
+2.  On every nonresonant face (every face except the resonant slow three-node mixed face), for almost every fixed initial mark, the physical normal trajectories converge uniformly to $`(X_+,X_-)`$ on $`[0,T]`$ along $`\Omega_L`$, and their terminal moduli $`|X_\pm(T)|`$ agree with the deterministic scalar face history. [Time-integrated gate identity](../formal/ReLUCanonicalPrimitive.lean#L96-L133)
+
+*Proof.* Because $`g_\pm\dot X_\pm=\frac{d}{dt}[X_\pm]_+`$ almost everywhere, $`\dot X_\pm=\pm(u+sg_\pm)`$, and $`|X|=2[X]_+-X`$, eliminating $`g_\pm^2`$ via $`sg_\pm^2=\pm g_\pm\dot X_\pm-ug_\pm`$ and integrating from $`0`$ to $`T`$ produces (1) directly (with the diagonal and off-diagonal hidden-Gram contractions matching $`(s/2-u)D_1-sD_2`$ because the active neighboring projections onto $`x_i`$ sum to $`-1/2`$ by polygon reflection).
+
+On $`[0,T]`$, the one-sided velocities $`u`$ and $`u+s`$ are linear combinations of $`e^{-\lambda_{0,N}t}`$ and $`e^{-\lambda_{1,N}t}`$, each changing sign at most once, partitioning $`[0,T]`$ into at most three intervals of fixed sign configuration. On through-flow, inward (capturing), and outward intervals, direct integration of the one-sided bounds yields stability of crossing times, capture, and side retention under uniform $`o(1)`$ velocity errors for every label outside the null set of grazing labels that hit zero exactly at a sign reversal. This proves (2) on all nonresonant faces. <span class="qed">□</span>
+
+<a id="relu-proof--resonant-three-node-release-and-infinite-time-endpoint-limit"></a>
+
+### Resonant three-node release and infinite-time endpoint limit
+
+<a id="relu-proof--prop-n3-release"></a>
+
+**Proposition 5.4 (Erlang small-ball anticoncentration and physical root separation on three nodes).** Consider the mixed target on $`N=3`$ at the slow rate $`\tau=1/2`$, where $`a_0=\lambda_{0,3}>a_1=\lambda_{1,3}`$, the two reflected nodes $`i,l\in\{1,2\}`$ share population residual $`R_*(t)=-e^{-a_0t}+e^{-a_1t}/2`$, and $`R_*`$ has a simple zero at $`t_*=\log(2)/(a_0-a_1)`$. Set $`v=e_1-e_2`$.
+
+1.  Decomposing $`v^\top r(t_*)/\epsilon=\Xi_L+E_L`$, where $`\Xi_L`$ is the static initial-Gram fluctuation tested against $`e^{-a_1(t_*-t)}v`$ and $`r^*(t)`$, one has $`E_L\to0`$ in probability for every measurable selection, and
+    ``` math
+    \Pr(|\Xi_L|\le\delta)\le C\delta+2e^{-L/288}\qquad(\forall\,\delta>0).
+    ```
+2.  There exists a single measurable event of probability tending to $`1`$ on which the physical residuals $`r_1,r_2`$ are strictly increasing near $`t_*`$ and have distinct roots within $`O_p(\epsilon)`$ of $`t_*`$. Consequently, for almost every label in the trapped interval, the captured negative-readout branch exits immediately between the two roots and has unique limiting modulus $`|X_-(T)|=\int_{t_*}^T R_*(t)\,dt/6`$ for all $`T>t_*`$, independent of the exit side. [Conditional small-ball bound](../formal/ReLUResonanceProbability.lean#L93-L176) · [Physical root separation](../formal/ReLUThreeFluctuation.lean#L23-L42) · [Outgoing modulus](../formal/ReLUTrappedModulus.lean#L55-L90)
+
+*Proof.* In $`E_L`$, the moving-Gram term tested against the smooth weight $`e^{-a_1(t_*-t)}v`$ reduces on each branch to changes in position and positive part of position; integrating by parts transfers the derivative to the smooth weight without dividing by $`s`$, and reflection exchanging nodes $`1`$ and $`2`$ preserves the Gaussian layer limit while reversing $`v`$, forcing $`E_L\to0`$ in probability.
+
+For $`\Xi_L`$, consider the hidden-weight sector where node $`1`$ is the unique active node (Gaussian angular mass $`1/6`$). Outside an event of probability at most $`2e^{-L/288}`$, at least $`L/12`$ draws fall in this sector. Conditioning on all hidden weights and on readouts outside an even subset of size $`\asymp L`$ in this sector, each remaining readout square enters $`\Xi_L`$ with common nonzero coefficient proportional to $`-\frac{\tau}{3L\epsilon}\int_0^{t_*}e^{-a_1(t_*-t)}R_*(t)\,dt>0`$ of order $`L^{-1/2}`$. Because the sum of two independent standard normal squares is $`\mathrm{Exp}(1/2)`$, pairing these readouts produces an Erlang sum with conditional density $`O(L^{-1/2})`$, so the scaled sum has bounded conditional density $`O(1)`$. Averaging yields $`\Pr(|\Xi_L|\le\delta)\le C\delta+2e^{-L/288}`$, proving (1).
+
+By Lemma 5.1(2), both exact residuals are strictly increasing on a neighborhood of $`t_*`$ with probability tending to $`1`$, each possessing a unique root within $`O_p(\epsilon)`$ of $`t_*`$. Coincident roots force $`(r_1-r_2)(t_*)/\epsilon`$ into a shrinking interval because $`\frac{d}{dt}(r_1-r_2)=O_p(\epsilon)`$ near $`t_*`$; by (1), this occurs with vanishing probability. For any label strictly inside the initial trapped interval, the physical branch hits zero before the first root; between the two distinct roots both one-sided fields share the same strict sign, pushing the particle off the face before the second root, after which the outward field carries it monotonically with limiting modulus $`\int_{t_*}^T R_*(t)\,dt/6`$ regardless of exit side. <span class="qed">□</span>
+
+<a id="relu-proof--prop-endpoint-limit"></a>
+
+**Proposition 5.5 (Gaussian layer limit and passage to the infinite-time endpoint).** For every odd $`N\ge3`$, target $`y_i=1+\beta\cos u_i`$ ($`\beta\in\{0,1\}`$), and every sequence of measurable selections of global Clarke flows,
 ``` math
- Y(T)-Z_m=p_mr(T)-\int_0^T (\delta q_t-p_m\delta A_t)r(t)\,dt,
- \qquad \delta q_t=q_t-q_0,\quad \delta A_t=A_t-A_0 .
+\lim_{L\to\infty}\sqrt{2L}\,S_{2L}(\infty)=C_{2,N}-C_{1/2,N}=\kappa_{\mathrm{mir}}^h(N),
 ```
-The linear term in $`p_m-p`$ is $`(q_0-pA_0)(A^*)^{-1}`$. It has mean zero because $`q^*=pA^*`$. The remainder is $`(q_0-pA_0)(A_0^{-1}-(A^*)^{-1})`$. On the localization event the empirical inverse is bounded, and both initial fluctuations, $`q_0-q^*`$ and $`A_0-A^*`$, have second moments of order $`1/m`$. The restricted signed expectation of $`Z_m-py`$ is therefore $`O_N(1/m)`$. Only the centered linear term is needed on the omitted draws, so this estimate requires no moments of the empirical inverse there. [Static centering](../formal/ReLUStaticCentering.lean#L80-L126)
+where $`C_{\tau,N}`$ is the face integral of Definition 2.3. [Measured node limit](../formal/ReLUNodeLimit.lean#L40-L55) · [Unconditional endpoint law](../formal/HeadlineReLUComplete.lean#L19-L64)
 
-On a fixed interval $`[0,T]`$, replacing $`p_m,r`$ by $`p,r^*`$ in the drift integral costs $`o(\epsilon)`$ in restricted mean. The localization estimate bounds $`\delta A_t/\epsilon`$ uniformly. The angular row requires care near $`w=0`$. Before network scaling, the circle mean of one unit is $`a\|w\|/\pi`$, whose hidden derivative contains $`w/\|w\|`$. A majorant for the scaled row increment is the empirical mean of $`C_N(R^2+R^3/\|w\|)`$ over the initial pairs. The planar Gaussian density of $`\|w\|`$ vanishes linearly at zero, so this quantity has uniformly bounded moments of each order $`1\le p'<2`$. This controls errors from both small hidden radii and large initial parameters.
+*Proof.* Fix a finite horizon $`T\ge0`$. At each face, introduce coordinates $`(a,b_0,v_0)`$ with tangential coordinate $`b_0`$ and rescaled normal coordinate $`v_0=(w\cdot x_i)/\epsilon`$, so the empirical measure has density $`\varphi(\epsilon v_0)\,dv_0`$ times standard Gaussian laws in $`(a,b_0)`$. On compact regions, $`\varphi(\epsilon v_0)\to\varphi(0)`$, Lemmas 5.1–5.3 and Proposition 5.4 identify the score limit for almost every mark (uniformly over retained draws), and Cauchy–Schwarz absorbs the vanishing excluded-root event. In the tails, strip membership forces $`|v_0|\le C_N(1+|a|+|b_0|)`$ while the score is bounded by $`C_{N,T}(1+|a|+|b_0|)^2`$, leaving a finite Gaussian third-moment majorant. Changing variables $`v_0=\tau|a|z`$ with pair weight $`\tau a^2/2`$ and using $`\varphi(0)\mathbb E|a|^3/2=1/\pi`$ produces the prefactor $`\tau^2/(2\pi)`$ per orientation, so the scaled finite-horizon drift converges to the $`T`$-truncated version of $`C_{2,N}-C_{1/2,N}`$.
 
-Away from the strips and the radial origin, evaluate the parameter force at the initial pair using its shared, actual residual. The readout displacements agree to first order, and the two hidden displacements are opposites to first order. The terms linear in these displacements cancel in the readout part of the Gram, in the fixed-gate change of the hidden part, and in the angular row. For example, the angular row contains $`\tau a^2[w\cdot x_i]_+/(\pi\|w\|)`$ before the grid normalization. Its numerator vanishes on the marked face, and the radial majorant controls its increment across that face. Thus the entire moving angular row contributes $`o(\epsilon)`$ in mean on each bounded time interval.
+To remove the horizon $`T`$, note that on $`\Omega_L`$ exponential residual decay $`\|r(t)\|_N\le\|y\|_N e^{-\gamma_N t}`$ and the radial majorant bound the tail beyond $`T`$ by $`C_N e^{-\gamma_N T}`$ uniformly in $`L`$. On $`\Omega_L^c`$, Proposition 4.4(1) yields an all-seed $`L^2`$ contrast bound of $`O(L^{38})`$; choosing $`D=80`$ in Lemma 5.1 makes $`\sqrt{2L}\,\mathbb E[|D_{2L}(\infty)-c_N(\infty)|\mathbf 1_{\Omega_L^c}]\le C L^{38.5-40}\to0`$. Letting $`L\to\infty`$ first and then $`T\to\infty`$ gives $`\sqrt{2L}\,S_{2L}(\infty)\to C_{2,N}-C_{1/2,N}`$. <span class="qed">□</span>
 
-If a changed gate is multiplied by the change in a squared readout, the displacement costs one factor of $`\epsilon`$ and the strip another. Two distinct strips likewise have weighted mass $`O_N(\epsilon^2)`$. Their normals span the plane, so simultaneous membership forces $`\|w\|\le C_N\epsilon |a|`$ for small $`\epsilon`$. What survives at first order is the change of one training gate in the hidden part of the Gram, multiplied by the initial squared readout. [Two-face estimate](../formal/ReLUBulkExpectation.lean#L85-L134) · [Angular-row cancellation](../formal/ReLURadialMean.lean#L74-L231)
+<a id="relu-proof--evaluation-of-the-two-targets-and-large-grid-limits"></a>
 
-<a id="relu-proof--normal-motion-at-one-training-face"></a>
+### Evaluation of the two targets and large-grid limits
 
-### Normal motion at one training face
+<a id="relu-proof--prop-const-target"></a>
 
-At node $`i`$ fix either of the two tangent orientations. All neighboring gates $`g_l^0`$, $`l\ne i`$, are fixed by that orientation. Define the ambient and self velocities by
+**Proposition 5.6 (Constant-target pure sliding, exact formula, and large-grid limit).** For the constant target $`y_j=1`$ on any odd $`N\ge3`$ and either rate $`\tau\in\{1/2,2\}`$ with $`a=\lambda_{0,N}(\tau)`$ and $`Q_N^{\mathrm{clock}}(t)=(1-e^{-at})/(Na)`$:
+
+1.  Admissible scalar characteristic pairs exist, and for every admissible pair one has for almost every $`t>0`$:
+    ``` math
+    D_1(t)=0,\qquad D_2(t)=-\frac{Q_N^{\mathrm{clock}}(t)}{4}=-\frac{1-e^{-at}}{4Na}<0.
+    ```
+2.  The single-rate coefficient equals
+    ``` math
+    C_{\tau,N}=\frac{\tau^2 b_{\tau,N}}{8\pi a^2}=\frac{\tau^2 k_0(\tau)}{8\pi a^3},
+    \qquad k_0(\tau)=\frac{2+\tau}{\pi^2},
+    ```
+    and the paired coefficient satisfies $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)=C_{2,N}-C_{1/2,N}>0`$ for every odd $`N\ge3`$.
+3.  As $`N\to\infty`$, $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)\to\frac{21\pi^3}{800}\in(0.81391476285786,0.81391476285788)`$ and $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)/N\to0`$. [Physical face sum](../formal/KappaConstLimit.lean#L245-L264) · [Discrete rate comparison](../formal/KappaPositive.lean#L135-L147) · [Constant-target limits](../formal/KappaConstLimit.lean#L316-L330)
+
+*Proof.* For $`y\equiv1`$, every node has residual $`r_i^*(t)=-e^{-at}`$, so $`s(t)=e^{-at}/N`$ and $`u(t)=-s(t)/2`$. In the sliding clock $`q=Q_N^{\mathrm{clock}}(t)=\int_0^t s(v)\,dv`$, the inward branch has speeds $`+1/2`$ on $`\{z<0\}`$ and $`-1/2`$ on $`\{z>0\}`$, capturing precisely $`[-q/2,q/2]`$ by clock time $`q`$ with sliding gate $`g_-=1/2`$ (the unique value giving $`-s/2+sg_-=0`$), while the outward branch preserves its initial binary gate almost everywhere. On $`[-q/2,0]`$ the linear gate jumps by $`+1/2`$ and on $`(0,q/2]`$ by $`-1/2`$, so $`D_1(t)=0`$; the squared gate jumps by $`+1/4`$ and $`-3/4`$, giving $`D_2(t)=-q/4<0`$ almost everywhere and proving (1).
+
+Integrating $`-s(t)D_2(t)=s(t)Q_N^{\mathrm{clock}}(t)/4`$ over $`(0,\infty)`$ gives $`(Q_N^{\mathrm{clock}}(\infty))^2/8=1/(8N^2a^2)`$ per oriented face. Summing over $`2N`$ oriented faces and multiplying by $`N b_{\tau,N}\tau^2/(2\pi)`$ gives $`C_{\tau,N}=\tau^2 k_0(\tau)/(8\pi a^3)`$. Bounding the even-frequency alias series of Proposition 3.1 gives $`\lambda_{0,N}(2)\le\frac52\lambda_{0,N}(1/2)`$; since $`\tau^2 k_0(\tau)`$ grows by $`128/5>(5/2)^3`$ between $`\tau=1/2`$ and $`\tau=2`$, we get $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)>0`$ for every odd $`N\ge3`$, proving (2). As $`N\to\infty`$, $`a\to k_0(\tau)`$, so $`C_{2,N}\to\pi^3/32`$ and $`C_{1/2,N}\to\pi^3/200`$, whose difference is $`21\pi^3/800`$, giving (3). <span class="qed">□</span>
+
+<a id="relu-proof--prop-mixed-target"></a>
+
+**Proposition 5.7 (Mixed-target face geometry, strict positivity, and continuum limit).** For the mixed target $`y_j=1+\cos u_j`$:
+
+1.  On every odd grid $`N\ge3`$, $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)>0`$.
+2.  Along odd integers $`N\to\infty`$,
+    ``` math
+    \frac{\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)}{N}\longrightarrow L_{\mathrm{mix}}
+    =\frac{128}{96+9\pi^2}-\frac{32}{120+9\pi^2}
+    \;\in\;(0.53930430860,\,0.53930430862).
+    ```
+    [Half-polygon sums](../formal/FaceGeometry.lean#L29-L66) · [Regular value and travel bound](../formal/KappaLargeGrid.lean#L208-L214) · [Weighted face error](../formal/KappaFaceBounds.lean#L84-L142) · [Signed grid sum](../formal/GridMixedSign.lean#L70-L88) · [Finite-grid margin](../formal/FiniteKappaRange.lean#L76-L78) · [Three-node transport](../formal/N3KappaTransport.lean#L30-L32) · [Five-node sign](../formal/N5KappaPositive.lean#L156-L167) · [Finite-grid error](../formal/KappaGridLimit.lean#L84-L97) · [Certified enclosure](../formal/KappaPositive.lean#L102-L117)
+
+*Proof.* Write $`c_i=\cos u_i`$, $`a=\lambda_{0,N}(\tau)`$, $`b=\lambda_{1,N}(\tau)`$, and $`N s(t)=e^{-at}+c_i e^{-bt}`$. Evaluating the exact active half-polygon trigonometric sums ($`\sum\cos\theta=-1/2`$, $`\sum\cos^2\theta=(N-2)/4`$, $`\sum\sin\theta\cos\theta=\mp\tan(\pi/N)/4`$) yields the centered velocity
 ``` math
- u=-\frac1N\sum_{l\ne i}g_l^0(x_i\cdot x_l)r_l^*,\qquad s=-\frac{r_i^*}{N}.
+U_i(t)=u(t)+\tfrac12 s(t)=e^{-bt}C_i,
+\qquad C_i=\tfrac14\big[c_i\pm N^{-1}\tan(\pi/N)\sin u_i\big],
 ```
-Measure signed normal distance in units of $`\epsilon\tau|a|`$, where $`a`$ is the initial readout weight. The two members of a pair start at the same normalized position $`z`$. Let $`X_+,X_-`$ be reference paths for the members with positive and negative initial readouts, respectively. Their scalar equations are $`\dot X_\pm=\pm(u+s g_\pm)`$, with gate zero on the left, one on the right, and in $`[0,1]`$ at zero. For almost every fixed initial mark, the actual normal velocities on a bounded time interval agree with these one-sided fields up to an error tending uniformly to zero on the localization event. This follows from the exact normal equation by bounding the change in the readout weight and the deviation of the residual from $`r^*`$.
-
-Put $`h=\mathbf1_{z>0}`$ and $`D_k(t)=\int_{\mathbb R}(g_+^k+g_-^k-2h)\,dz`$ for $`k=1,2`$. The diagonal Gram entry changes with the square of the gate. In the off-diagonals only one factor changes. The sum of the other active directions projected onto $`x_i`$ equals $`-1/2`$ on either tangent, by reflection of the regular polygon. Summing the diagonal and both off-diagonal contributions against $`p`$ and $`r^*`$ gives the face integrand $`(s/2-u)D_1-sD_2`$. For the finite-time score there is an alternative expression. At each initial label its time integral, before integrating over $`z`$, equals
+with one-sided velocities $`U_i\pm s/2`$. When $`a\ge b`$ and $`M_i=\max(|c_i|,|1+c_i|)`$, we have $`N|s|\le M_i e^{-bt}`$. Whenever $`|C_i|>M_i/(2N)`$, both branches cross at most once with binary gates ($`D_1=D_2=-\mathrm{sgn}(C_i)\int_0^t s`$), giving $`N`$ times the face integral as
 ``` math
- (2h-1)\int_0^T (u+s h)\,dt-\tfrac12\bigl(|X_+(T)|-|X_-(T)|\bigr).
+V_i=|C_i|\big(H_\tau+c_i J_\tau\big),\qquad H_\tau=\frac{1}{b(a+b)},\qquad J_\tau=\frac{1}{2b^2}.
 ```
-To see this, use $`g_\pm\dot X_\pm=d[X_\pm]_+/dt`$ almost everywhere and $`|X|=2[X]_+-X`$. The physical formula with perturbed velocities has an error bounded by a constant times $`T`$ times their uniform error. In particular, convergence of the two terminal moduli suffices even when squared gates have extended intervals of fractional values. [Time-integrated gate identity](../formal/ReLUCanonicalPrimitive.lean#L96-L133)
+On faces where $`|C_i|\le M_i/(2N)`$, integrating the speed bound $`(|C_i|+M_i/(2N))e^{-bt}`$ bounds $`|D_1|`$ and $`D_1-D_2`$ (via $`0\le g(1-g)\le1/4`$) uniformly for every sliding history.
 
-The one-sided velocities are combinations of $`e^{-\lambda_{0,N}t}`$ and $`e^{-\lambda_{1,N}t}`$. Each nonzero combination changes sign at most once, giving at most three intervals of fixed sign configuration. When both fields point across the face, integrating the incoming speed determines the crossing time, and integrating the outgoing speed gives the remaining travel. Strict accumulated travel between two bracket times keeps the crossing stable under a small velocity error. On an inward interval, integrating the two one-sided bounds controls capture and the position of every trapped label. On an outward interval, a particle starting a positive distance from the face retains its side. For the mixed target at $`N\ge5`$, the centered ambient field $`u+s/2`$ has the sign of its first-harmonic coefficient. After reflection to make this coefficient positive, one side has strictly positive speed and the other can switch sign only once. For the fast three-node rate, the eigenvalue ordering reverses and a through interval can precede an outward interval. A path lying exactly on the face at this switch traces back, by integration of the incoming field, to one initial label. Excluding this label leaves a positive distance to the repeller, which persists under small perturbations. Contributions from arbitrarily short neighborhoods of switch times are controlled by the bounded speeds. This gives convergence for almost every initial label on each nonresonant face, including cases with a zero speed at an interval endpoint. There is one simultaneous reversal for which the endpoint modulus needs additional information from the network.
+*Range $`N\ge99`$:* Set $`A_N=4b_{2,N}H_2-b_{1/2,N}H_{1/2}/4`$ and $`B_N=4b_{2,N}J_2-b_{1/2,N}J_{1/2}/4`$. Sampled-eigenvalue enclosures give $`A_N\ge10`$ and $`0\le B_N\le12`$, while the crossing and travel bounds place $`4b_{2,N}V_i^{\mathrm{fast}}-b_{1/2,N}V_i^{\mathrm{slow}}/4`$ within $`[80(1-c_i^2)+7]/N`$ of $`|c_i|(A_N+B_N c_i)/4`$. Summing over $`i`$ using $`\sum c_i=0`$ and $`\sum c_i^2=N/2`$ yields total error $`\le 47`$ per orientation, whereas $`|c|(A_N+B_Nc)\ge10c^2+B_Nc-3`$ gives leading sum $`\ge N/2>47`$, proving $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)>0`$ for all odd $`N\ge99`$.
 
-<a id="relu-proof--release-at-a-common-zero-on-three-nodes"></a>
+*Range $`3\le N\le97`$:* For odd $`7\le N\le97`$, rational interval arithmetic encloses the discrete eigenvalues and oriented speeds at every node, certifying $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)/N>0.11684`$. For $`N=3`$, integrating the fast oblique crossing on $`[0,5]`$ and the two slow inward faces on $`[0,20]`$ with exponentially decaying tails (covering either exit side of the resonant face) proves $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(3)>0`$ (numerical quadrature yields $`1.304715`$). For $`N=5`$, integrating the two weak fast inward faces on $`[0,12]`$ and summing with the remaining faces proves $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(5)>0`$. This completes (1).
 
-### Release at a common zero on three nodes
-
-For the mixed target on three nodes the two reflected labels are both $`1/2`$. Write $`a_0=\lambda_{0,3}`$, $`a_1=\lambda_{1,3}`$. Their common population residual is $`R_*(t)=-e^{-a_0t}+e^{-a_1t}/2`$. At $`\tau=1/2`$, $`a_0>a_1`$ and this residual has a simple zero at $`t_*=\log(2)/(a_0-a_1)`$. On each of the two resonant oriented faces only the reflected neighbor $`l`$ contributes to $`u`$ at the marked node $`i`$. The exact left and right fields are $`c(t)r_l(t)`$ and $`-c(t)(2r_i(t)-r_l(t))`$, where $`c(t)=a_j(t)/(6|a_j(0)|)`$. For the negative-readout branch $`c(t)`$ tends to $`-1/6`$. This branch experiences attraction before the zero and repulsion after it. The scalar inclusion by itself permits a captured particle to remain at zero after the reversal.
-
-The finite network separates the two residual signals. Put $`v=e_1-e_2`$. Up to $`t_*`$ the preceding comparison determines the positions for almost every initial label, including those captured by the face. Expand $`v^\top r(t_*)/\epsilon`$ by variation of constants as $`\Xi_L+E_L`$. Here $`\Xi_L`$ is the fluctuation of the initial Gram tested against $`e^{-a_1(t_*-t)}v`$ and $`r^*(t)`$, with the minus sign from $`\dot r=-A_t r`$. The product of kernel and residual errors vanishes after scaling. The remaining term in $`E_L`$ tests the moving Gram against a time-dependent weight. On each branch its gate terms reduce to the change in normal velocity and the change in normal velocity times the gate, relative to fixed gates. Their primitives are the changes in position and positive part of position, up to the branch sign. Integration by parts transfers the derivative to the smooth weight. This needs no division by $`s`$, including when $`s=0`$. The resulting position integrals converge by the same Gaussian layer argument used below. Reflection exchanging nodes 1 and 2 preserves that average and reverses $`v`$, so the projected moving contribution vanishes. Hence $`E_L\to0`$ in probability for every measurable finite-network selection.
-
-To estimate the probability that $`\Xi_L`$ lies in a short interval, choose the sector on which node 1 is the only active node. Its Gaussian angular mass is $`1/6`$. Except on an event of probability at most $`2e^{-L/288}`$, this sector contains at least $`L/12`$ draws. Condition on the hidden weights and on the readouts outside an even subset of these draws of size proportional to $`L`$. Each remaining readout square enters $`\Xi_L`$ with the same coefficient, proportional to
+*Continuum limit:* Dividing the two oriented sums by $`2\pi N`$ places $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)/N`$ within $`47/(\pi N)`$ of $`\frac{1}{4\pi N}\sum_i|c_i|(A_N+B_Nc_i)`$. As $`N\to\infty`$, $`N^{-1}\sum_i|c_i|\to 2/\pi`$, $`N^{-1}\sum_i|c_i|c_i\to0`$, $`b_{\tau,N}\to1`$, $`a\to(2+\tau)/\pi^2`$, and $`b\to(1+\tau)/8`$ (Proposition 3.1). Each rate therefore contributes $`\tau^2/[2\pi^2 b(a+b)]`$, whose fast-minus-slow difference is
 ``` math
- -\frac{\tau}{3L\epsilon}\int_0^{t_*} e^{-a_1(t_*-t)}R_*(t)\,dt>0 .
+L_{\mathrm{mix}}=\frac{128}{96+9\pi^2}-\frac{32}{120+9\pi^2}
+\;\in\;(0.53930430860,\,0.53930430862),
 ```
-The sum of two independent standard Gaussian squares is exponential with rate $`1/2`$. Grouping the unconditioned readouts in pairs therefore gives an Erlang sum with density bounded by $`O(L^{-1/2})`$. Its common coefficient has magnitude comparable to $`L^{-1/2}`$, so the scaled sum has bounded conditional density. Averaging over the conditioning, including the exceptional count, gives $`\Pr(|\Xi_L|\le\delta)\le C\delta+2e^{-L/288}`$. For the actual residual, enlarge the static interval by $`\delta`$ and add $`\Pr(|E_L|>\delta)`$. This step allows arbitrary dependence between $`E_L`$ and the readouts in the Erlang sum. [Conditional small-ball bound](../formal/ReLUResonanceProbability.lean#L93-L176)
+with the decimal enclosure certified from rational bounds on $`\pi`$. <span class="qed">□</span>
 
-On a fixed neighborhood of $`t_*`$, both exact residual signals are strictly increasing with probability tending to one, by the derivative tracking estimate. Each has a unique root within $`O_p(\epsilon)`$ of $`t_*`$. If the roots coincide, then $`r_i-r_l`$ vanishes there. Its derivative is $`O_p(\epsilon)`$ on that neighborhood, because the population difference is identically zero. Thus a coincident root requires $`v^\top r(t_*)/\epsilon`$ to lie in a shrinking interval, an event of vanishing probability by the small-ball bound. A single measurable event excludes common roots on both reflected faces. For an initial label strictly inside the trapped interval, the integrated incoming speed exceeds its initial distance before $`t_*`$. Its physical branch therefore reaches zero by the first root for all sufficiently large retained widths. Between the roots the exact fields have the same strict direction. The particle moves to one side by the second root and remains on that side on the subsequent outward interval. This holds even for a gap too small to admit a uniform lower bound. Either order of roots gives the same limiting modulus at $`T>t_*`$, namely $`\int_{t_*}^T R_*(t)\,dt/6`$. The exit side can depend on the draw. The two endpoints of the initial trapped interval have zero label measure. [Physical root separation](../formal/ReLUThreeFluctuation.lean#L23-L42) · [Outgoing modulus](../formal/ReLUTrappedModulus.lean#L55-L90)
+*Proof of Theorem 2.* Existence of measurable global Clarke selections follows from measurable selection on compact solution graphs, and all-seed readout convergence together with endpoint integrability follows from Proposition 4.4(1), proving part (1). For part (2), Proposition 5.5 establishes $`\lim_{L\to\infty}\sqrt{2L}\,S_{2L}(\infty)=\kappa_{\mathrm{mir}}^h(N)`$ for every sequence of measurable selections, while Propositions 5.6(2) and 5.7(1) prove $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N)>0`$ and $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)>0`$ for every odd $`N\ge3`$. Multiplying by $`\sqrt{2L}\to+\infty`$ immediately yields $`(2L)\,S_{2L}(\infty)\to+\infty`$. [Measurable selection](../formal/ReLUClarkeExperiment.lean#L34-L53) · [All-seed endpoint](../formal/ReLUClarkeExperiment.lean#L55-L59) · [Integrable contrast](../formal/ReLUClarkeExperiment.lean#L61-L65) <span class="qed">□</span>
 
-<a id="relu-proof--the-gaussian-layer-and-the-infinite-time-endpoint"></a>
-
-### The Gaussian layer and the infinite-time endpoint
-
-At each face the rescaled empirical measure assigns mass $`1/(L\epsilon)`$ per initial triple. Use coordinates $`(a,b_0,v_0)`$ at a face, where $`b_0`$ is the tangential coordinate and $`v_0=(w\cdot x_i)/\epsilon`$. The mean measure has density $`\varphi(\epsilon v_0)\,dv_0`$ times independent standard Gaussian laws in $`a,b_0`$, with $`\varphi`$ the standard normal density. At fixed $`v_0`$ the normal density tends to $`\varphi(0)`$. For a bounded, compactly supported test the variance is $`O((L\epsilon)^{-1})`$. The actual gate score also depends on the rest of the sample. For almost every fixed mark, the path estimates apply uniformly over retained samples and particles with that mark, since any violating sequence would contradict the deterministic path comparison. On compact sets the layer mass has bounded second moment, so Cauchy–Schwarz controls the mean lost on the excluded root event. For the remaining tails, membership in a contributing strip implies $`|v_0|\le C_N(1+|a|+|b_0|)`$ at large width. The score is bounded by $`C_{N,T}(1+|a|+|b_0|)^2`$. Integration in $`v_0`$ leaves a finite Gaussian third moment. This majorant also controls marks with small $`|a|`$ or $`|b_0|`$. Removing the cutoffs gives convergence in mean with the original sample dependence.
-
-The weight per pair is $`\tau a^2/2`$ and the change $`v_0=\tau|a|z`$ supplies the normal Jacobian. Since $`\varphi(0)\mathbb E|a|^3/2=1/\pi`$, each of the two equally likely orientations has weight $`\tau^2/(2\pi)`$. The resulting single-copy coefficient, with the prescribed $`N^2`$ output scaling, is
-``` math
- C_{\tau,N}=\frac{N b_{\tau,N}\tau^2}{2\pi}
- \sum_i\sum_{\mathrm{orientations}}\int_0^\infty
- \big[(s/2-u)D_1-sD_2\big]dt .
-```
-To pass to this improper integral, first keep the observation cutoff $`T`$ fixed. On the localization event exponential residual decay and the integrable row majorant bound the expected remaining scaled drift by $`C_N e^{-\gamma_NT}`$. On its complement we use the all-seed endpoint bound. Gaussian moments give a root-mean-square bound of order $`L^{38}`$ for the unscaled contrast. The localization failure probability can be taken $`O(L^{-80})`$, so the omitted expectation tends to zero even after multiplication by $`\sqrt{2L}`$. Letting width and then $`T`$ tend to infinity gives $`\sqrt m\,S_m\to C_{2,N}-C_{1/2,N}`$. The order of subtraction follows from $`S_m=c_N-N^2\mathbb E(Y_{1/2}-Y_2)`$. [Measured node limit](../formal/ReLUNodeLimit.lean#L40-L55) · [Unconditional endpoint law](../formal/HeadlineReLUComplete.lean#L19-L64)
-
-<a id="relu-proof--evaluating-the-two-targets"></a>
-
-### Evaluating the two targets
-
-For the constant target write $`a=\lambda_{0,N}(\tau)`$. All nodes have the same residual $`-e^{-at}`$. The neighboring projections sum to $`-1/2`$ at either tangent, so $`s=e^{-at}/N`$ and $`u=-s/2`$. In the sliding clock $`Q_N^{\mathrm{clock}}(t)=\int_0^t s(v)\,dv`$, the two speeds of the inward branch are $`1/2`$ on the left and $`-1/2`$ on the right. By clock time $`q`$ it has captured initial labels in $`[-q/2,q/2]`$. The gate on the trapped mass is $`1/2`$, since zero velocity requires $`-s/2+sg=0`$. The outward branch preserves its initial binary gate almost everywhere in the label. On the left half of the captured interval the linear gate increases by $`1/2`$, and on the right half it decreases by $`1/2`$. Thus $`D_1=0`$. The squared-gate changes are $`1/4`$ and $`-3/4`$, respectively, giving $`D_2=-q/4<0`$. These identities hold at every positive time for the explicit sliding representative and almost every positive time for every admissible family.
-
-Thus each oriented face contributes $`\int_0^\infty s(t)Q_N^{\mathrm{clock}}(t)\,dt/4=1/(8N^2a^2)`$, since the terminal clock is $`1/(Na)`$. There are two equal contributions at each of $`N`$ nodes. Multiplying their sum by the projection and Gaussian factor $`N b_{\tau,N}\tau^2/(2\pi)`$ gives
-``` math
- C_{\tau,N}=\frac{\tau^2 b_{\tau,N}}{8\pi a^2}
-           =\frac{\tau^2 k_0(\tau)}{8\pi a^3},
- \qquad k_0(\tau)=\frac{2+\tau}{\pi^2}.
-```
-The discrete constant-mode eigenvalue includes the Fourier coefficients of the circle kernel at multiples of the grid size. Bounding these alias terms gives $`\lambda_{0,N}(2)\le(5/2)\lambda_{0,N}(1/2)`$. The numerator $`\tau^2 k_0(\tau)`$ increases by a factor $`128/5`$ between the two rates, whereas $`a^3`$ increases by a factor at most $`(5/2)^3`$. This proves strict positivity of the difference at every odd grid. As $`N`$ grows, $`a\to k_0(\tau)`$, so the two coefficients tend to $`\pi^3/32`$ and $`\pi^3/200`$ in fast and slow order. Their difference is $`21\pi^3/800\in(0.81391476285786,0.81391476285788)`$. The constant-target coefficient remains positive while its ratio to $`N`$ tends to zero. [Physical face sum](../formal/KappaConstLimit.lean#L245-L264) · [Discrete rate comparison](../formal/KappaPositive.lean#L135-L147)
-
-For the mixed target let $`c_i=\cos\theta_i`$, $`\theta_i=2\pi i/N`$, and write $`a=\lambda_{0,N}(\tau)`$ and $`b=\lambda_{1,N}(\tau)`$. Now $`Ns=e^{-at}+c_i e^{-bt}`$. The ambient velocity involves the active half of the polygon. On the positive angular offsets its sums of $`\cos\theta`$, $`\cos^2\theta`$ and $`\sin\theta\cos\theta`$ equal $`-1/2`$, $`(N-2)/4`$ and $`-\tan(\pi/N)/4`$. Reversing orientation changes the last sign. Adding half the self velocity consequently gives
-``` math
- U_i=u+s/2=e^{-bt}C_i,\qquad
- C_i=\tfrac14\big[c_i\pm N^{-1}\tan(\pi/N)\sin\theta_i\big].
-```
-The speeds on the two sides are $`U_i-s/2`$ and $`U_i+s/2`$. When $`a\ge b`$, write $`M_i=\max(|c_i|,|1+c_i|)`$. Then $`N|s|\le M_i e^{-bt}`$, since $`e^{-(a-b)t}`$ stays in $`[0,1]`$. Thus $`|C_i|>M_i/(2N)`$ ensures that both fields keep the sign of $`C_i`$ throughout training. [Half-polygon sums](../formal/FaceGeometry.lean#L29-L66)
-
-On a face satisfying this crossing criterion with $`C_i>0`$, the positive branch carries initially negative labels to the right over a label interval of length $`\int_0^t u`$, while the negative branch carries initially positive labels to the left over an interval of length $`\int_0^t(u+s)`$. Crossing occurs at most once on each branch. The gates are binary except at crossing, so $`D_1=D_2=-\int_0^t s`$. Reflection gives the opposite sign for $`C_i<0`$. The remaining integrand is $`-U_iD_1`$. Write $`V_i`$ for $`N`$ times its time integral at the chosen orientation, using the full face integrand for faces that can slide. On every face satisfying the strict inequality,
-``` math
- V_i=|C_i|\,[H_\tau+c_i J_\tau],\qquad
- H_\tau=\frac1{b(a+b)},\qquad J_\tau=\frac1{2b^2}.
-```
-Indeed, $`N\int_0^t s=(1-e^{-at})/a+c_i(1-e^{-bt})/b`$. Integrating these terms against $`e^{-bt}`$ yields $`H_\tau`$ and $`J_\tau`$. If the strict inequality fails, both side speeds have magnitude at most $`(|C_i|+M_i/(2N))e^{-bt}`$. Only labels within its integrated travel distance can change gate. Their interval length bounds $`|D_1|`$, and $`0\le g(1-g)\le1/4`$ bounds $`D_1-D_2`$. These estimates bound the contribution of every sliding history on the remaining faces. [Regular value and travel bound](../formal/KappaLargeGrid.lean#L208-L214)
-
-For $`N\ge99`$, the signed estimate uses the actual discrete rates before taking an angular limit. Put $`A_N=4b_{2,N}H_2-b_{1/2,N}H_{1/2}/4`$ and $`B_N=4b_{2,N}J_2-b_{1/2,N}J_{1/2}/4`$. Interval bounds on the sampled eigenvalues give $`A_N\ge10`$ and $`0\le B_N\le12`$. For each node and orientation, the difference between the weighted fast and slow values $`4b_{2,N}V_i^{\mathrm{fast}}-b_{1/2,N}V_i^{\mathrm{slow}}/4`$ and $`|c_i|(A_N+B_N c_i)/4`$ has magnitude at most $`[80(1-c_i^2)+7]/N`$. This uses the exact crossing expression wherever it applies, the travel bound elsewhere, and $`|C_i-c_i/4|\le1/(4N)`$. On the grid $`\sum_i c_i=0`$ and $`\sum_i c_i^2=N/2`$, so the summed error is at most 47 per orientation. For $`|c|\le1`$, the inequalities $`|c|\ge c^2`$ and $`|c|c\ge c-1/4`$ imply $`|c|(A_N+B_N c)\ge10c^2+B_N c-3`$. The leading sum is therefore at least $`N/2`$ per orientation, which exceeds 47 throughout this range. [Weighted face error](../formal/KappaFaceBounds.lean#L84-L142) · [Signed grid sum](../formal/GridMixedSign.lean#L70-L88)
-
-On the smaller odd grids from 7 through 97, rational interval arithmetic encloses both discrete eigenvalues and both oriented speeds at each node. Where the speed interval proves the strict crossing inequality, the certificate evaluates the crossing formula. At other nodes it encloses the whole travel bound. After summation the fast lower endpoint exceeds the slow upper endpoint by more than $`0.11684`$ in units of $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)/N`$. Three and five nodes require closer use of their face histories. At three nodes reflection pairs the six oriented faces into three types. For the sign bound the proof integrates the fast oblique crossing up to time 5 and the two slow inward faces up to time 20. Exponentially decaying travel bounds cover their later histories, including either release direction on the resonant face. At five nodes the inward fields at the two weak fast faces determine the captured label lengths up to time 12. This gives the lower bound needed to sum them with the other three faces. Reflection covers the opposite orientation in both grids. These comparisons prove strict positivity. Numerical quadrature of the mixed three-node paired coefficient gives $`1.304715`$. [Finite-grid margin](../formal/FiniteKappaRange.lean#L76-L78) · [Three-node transport](../formal/N3KappaTransport.lean#L30-L32) · [Five-node sign](../formal/N5KappaPositive.lean#L156-L167)
-
-Finally, dividing the two oriented sums by $`2\pi N`$ gives the normalized mixed coefficient. The preceding estimate places it within $`47/(\pi N)`$ of
-``` math
- \frac1{4\pi N}\sum_i |c_i|(A_N+B_N c_i).
-```
-The grid mean of $`|c_i|`$ tends to $`2/\pi`$, since the integral of $`|\cos\theta|`$ over a circle is $`4`$. The grid mean of $`|c_i|c_i`$ tends to zero by antipodal cancellation in the circle integral. The sampled rates are grid averages of the angular kernel and its product with cosine. On the folded interval $`0\le\theta\le\pi`$ the kernel equals $`[\sin\theta+(1+\tau)(\pi-\theta)\cos\theta]/(2\pi)`$, and the circle mean uses $`d\theta/\pi`$. For the constant mode the sine term integrates to 2 and integration by parts gives $`\int_0^\pi(\pi-\theta)\cos\theta\,d\theta=2`$. For the first mode the sine–cosine term integrates to zero. Reflection about $`\pi/2`$ gives $`\int_0^\pi(\pi-\theta)\cos^2\theta\,d\theta=\pi^2/4`$. These integrals yield $`a=(2+\tau)/\pi^2`$ and $`b=(1+\tau)/8`$, with $`b_{\tau,N}\to1`$. Thus each rate contributes $`\tau^2/[2\pi^2 b(a+b)]`$ to the limiting fast-minus-slow expression. Substitution yields
-``` math
- \frac{128}{96+9\pi^2}-\frac{32}{120+9\pi^2}
- \;\in\;(0.53930430860,\,0.53930430862).
-```
-Rational upper and lower bounds on $`\pi`$, applied separately to the two decreasing fractions, give the displayed enclosure. The width limit was taken at each fixed grid before this angular limit. [Finite-grid error](../formal/KappaGridLimit.lean#L84-L97) · [Certified enclosure](../formal/KappaPositive.lean#L102-L117)
+*Proof of Theorem 3.* Part (1) is Proposition 5.7(2), part (2) is Proposition 5.6(3), and part (3) is Proposition 5.6(1). <span class="qed">□</span>
 
 ## Empirical study
 

@@ -101,7 +101,60 @@ def prose_theorem_links(inlines, theorems):
     return linked
 
 
-def chapter(path, included, theorems):
+MATH_ENVS = {
+    'definition': 'Definition',
+    'lemma': 'Lemma',
+    'proposition': 'Proposition',
+    'corollary': 'Corollary',
+    'remark': 'Remark',
+}
+
+
+def format_math_envs(blocks, slug, base_level, counter):
+    """Number and format AMS-style definition/lemma/proposition/corollary/remark/proof divs."""
+    for block in blocks:
+        if block['t'] == 'Header':
+            level = block['c'][0]
+            if (slug == 'manuscript' and level == base_level + 1) or (slug != 'manuscript' and level == base_level):
+                counter[0] += 1
+                counter[1] = 0
+        elif block['t'] == 'Div':
+            attrs, inner = block['c']
+            ident, classes, kvs = attrs
+            kv = dict(kvs)
+            env_cls = next((c for c in classes if c in MATH_ENVS), None)
+            if env_cls:
+                counter[1] += 1
+                label_name = f"{MATH_ENVS[env_cls]} {counter[0]}.{counter[1]}"
+                title = kv.get('title', '')
+                head = f"{label_name} ({title})." if title else f"{label_name}."
+                if ident:
+                    attrs[0] = f"{slug}--{ident}"
+                if 'math-env' not in classes:
+                    classes.insert(0, 'math-env')
+                prefix = [{'t': 'Strong', 'c': [{'t': 'Str', 'c': head}]}, {'t': 'Space'}]
+                if inner and inner[0]['t'] == 'Para':
+                    inner[0]['c'] = prefix + inner[0]['c']
+                else:
+                    inner.insert(0, {'t': 'Para', 'c': prefix[:-1]})
+            elif 'proof' in classes:
+                title = kv.get('title', '')
+                head = f"{title}." if title else "Proof."
+                if 'math-proof' not in classes:
+                    classes.insert(0, 'math-proof')
+                prefix = [{'t': 'Emph', 'c': [{'t': 'Str', 'c': head}]}, {'t': 'Space'}]
+                if inner and inner[0]['t'] == 'Para':
+                    inner[0]['c'] = prefix + inner[0]['c']
+                else:
+                    inner.insert(0, {'t': 'Para', 'c': prefix[:-1]})
+                qed = [{'t': 'Space'}, {'t': 'Span', 'c': [['', ['qed'], []], [{'t': 'Str', 'c': '□'}]]}]
+                if inner and inner[-1]['t'] == 'Para':
+                    inner[-1]['c'].extend(qed)
+                else:
+                    inner.append({'t': 'Para', 'c': qed[1:]})
+
+
+def chapter(path, included, theorems, env_counter):
     tree=json.loads(pandoc(['-f','markdown+tex_math_single_backslash','-t','json',str(path)]))
     slug=docid(path)
     title = None
@@ -119,11 +172,22 @@ def chapter(path, included, theorems):
                 theorems[match[1]] = header['c'][1][0]
         if set(theorems) != {'1', '2', '3'}:
             raise ValueError('Expected the three numbered main theorem headings in the opening chapter')
+    format_math_envs(tree['blocks'], slug, base_level, env_counter)
     if path.name != 'statement-audit.md':
         # Header, table cell, caption and already-authored link text are left intact.
-        for block in tree['blocks']:
-            if block['t'] == 'Para':
-                block['c'] = prose_theorem_links(block['c'], theorems)
+        def link_blocks(blocks):
+            for block in blocks:
+                if block['t'] in ('Para', 'Plain'):
+                    block['c'] = prose_theorem_links(block['c'], theorems)
+                elif block['t'] == 'Div':
+                    link_blocks(block['c'][1])
+                elif block['t'] == 'OrderedList':
+                    for item in block['c'][1]:
+                        link_blocks(item)
+                elif block['t'] == 'BulletList':
+                    for item in block['c']:
+                        link_blocks(item)
+        link_blocks(tree['blocks'])
     sections = []
     appendix = APPENDICES.get(path.name)
     for n in nodes(tree['blocks']):
@@ -217,10 +281,11 @@ def link(label, href):
 
 def joined_document():
     theorems, contents, chapters = {}, [], []
+    env_counter = [0, 0]
     included = {PAPER / name for name in SOURCES}
     for name in SOURCES:
         path = PAPER / name
-        tree, title, sections = chapter(path, included, theorems)
+        tree, title, sections = chapter(path, included, theorems, env_counter)
         slug = docid(path)
         if name == SOURCES[0]:
             paper_title = title
@@ -351,6 +416,11 @@ def reader_edition(tree, contents, expected_math):
                 _, (_, caption), figure_body = block['c']
                 blocks.extend(figure_body)
                 blocks.extend(caption)
+            elif block['t'] == 'Div' and (set(block['c'][0][1]) & {'math-env', 'math-proof'}):
+                ident = block['c'][0][0]
+                if ident:
+                    blocks.append({'t': 'RawBlock', 'c': ['html', f'<a id="{escape(ident)}"></a>']})
+                blocks.extend(block['c'][1])
             else:
                 blocks.append(block)
     gfm = ['-f', 'json', '-t', 'gfm+tex_math_dollars', '--wrap=none']

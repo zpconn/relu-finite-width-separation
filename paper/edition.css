@@ -41,6 +41,17 @@ article p, article li, th, td { overflow-wrap: break-word; }
 .source-locator { color: var(--muted); font: .88em/1.3 var(--sans); overflow-wrap: anywhere; }
 .opening h1 + p { margin: 0 0 1.35em; }
 .theorem-heading { color: var(--link); }
+.math-env { margin: 1.1rem 0; padding: .65rem 1rem; border-left: 2.5px solid var(--link); background: #f8fafa; }
+.math-env.lemma, .math-env.proposition, .math-env.corollary { font-style: italic; }
+.math-env.lemma strong, .math-env.proposition strong, .math-env.corollary strong,
+.math-env.lemma em, .math-env.proposition em, .math-env.corollary em,
+.math-env.lemma a, .math-env.proposition a, .math-env.corollary a { font-style: normal; }
+.math-env.definition, .math-env.remark { border-left-color: var(--line); background: transparent; }
+.math-env > p:first-child, .math-proof > p:first-child { margin-top: 0; }
+.math-env > p:last-child, .math-proof > p:last-child { margin-bottom: 0; }
+.math-proof { margin: .75rem 0 1.25rem; }
+.math-proof .qed { float: right; color: var(--muted); font-style: normal; }
+.math-proof::after { content: ""; display: block; clear: both; }
 blockquote { border-left: 2px solid var(--line); padding-left: 1.05em; margin: 1.1rem .3rem; }
 table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1.15rem 0; font: .88rem/1.42 var(--sans); font-variant-numeric: tabular-nums; }
 th, td { padding: .4rem .52rem; vertical-align: top; }
