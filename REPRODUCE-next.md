@@ -25,7 +25,7 @@ The original solver suite checks the training, covariance, continuum and project
 
 The Heun flow saves the tight snapshot when its RMS first falls below the tight threshold or the registered time cap of 1027 is reached. Each row carries its actual time, three grid errors and RMS.
 
-The formal checker uses the same predecessor revision. Set `CIRCLE_PREDECESSOR` to the absolute path of that checkout and run `python3 formal/verify.py --workers 4` from the research repository root. This rebuilds the local and predecessor proof sources in a temporary directory and validates their exported proofs with both Lean kernel checkers. [Formal build instructions and dependencies](formal/README.md)
+The formal checker uses the same predecessor revision. Set `CIRCLE_PREDECESSOR` to the absolute path of that checkout and run `python3 formal/verify.py --workers 4 --report /tmp/circle-separation-replay` from the research repository root. This rebuilds the local and predecessor proof sources in a temporary directory and validates their exported proofs with both Lean kernel checkers. [Formal build instructions and dependencies](formal/README.md)
 
 ## Regeneration
 

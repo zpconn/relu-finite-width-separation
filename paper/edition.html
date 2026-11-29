@@ -8,44 +8,37 @@
 <style>@@STYLE@@</style>
 </head>
 <body>
-<a class="skip" href="#manuscript">Skip to manuscript</a>
-<header class="mast">
-  <a class="mast-name" href="#manuscript">Finite-width bias on the circle</a>
-  <div class="tools"><a href="REPRODUCE.md">Reproduce</a><button type="button" id="print" hidden>Print edition</button></div>
-</header>
+<a class="skip" href="#manuscript">Skip to paper</a>
 <div class="reading">
 <aside>
   <details id="navigation">
     <summary>Contents</summary>
-    <nav aria-label="Table of contents">
-      <a class="nav-heading" href="#manuscript">Manuscript</a>
-      <ol class="sections">@@SECTIONS@@</ol>
-      <h2 class="nav-heading">Appendices</h2>
-      <ol class="appendices">@@APPENDICES@@</ol>
-    </nav>
+    <nav aria-label="Paper contents"><ol>@@CONTENTS@@</ol></nav>
   </details>
+  <div class="editions"><a href="paper.pdf">Read PDF</a><a href="REPRODUCE.md">Reproduce</a></div>
 </aside>
-<main>@@TEXT@@</main>
+<main><article>@@TEXT@@</article></main>
 </div>
 <script>
 const navigation = document.getElementById('navigation');
-const wide = matchMedia('(min-width: 64rem)');
+const wide = matchMedia('(min-width: 65rem)');
 const setNavigation = () => { navigation.open = wide.matches; };
 wide.addEventListener('change', setNavigation);
 setNavigation();
-navigation.querySelector('nav').addEventListener('click', () => { if (!wide.matches) navigation.open = false; });
-const printButton = document.getElementById('print');
-printButton.hidden = false;
-printButton.addEventListener('click', () => window.print());
-// Size long displayed equations to the actual printable column before pagination.
+navigation.querySelector('nav').addEventListener('click', () => {
+  if (!wide.matches) navigation.open = false;
+});
 function fitPrintMath() {
+
   document.querySelectorAll('math').forEach(eq => {
     const inner = eq.querySelector('semantics > :first-child');
-    const col = eq.closest('article');
-    if (!inner || !col) return;
-    const expr = inner.getBoundingClientRect().width;
-    const width = Math.min(col.clientWidth, 170 * 96 / 25.4);
-    if (expr > width && expr > 0) eq.style.fontSize = (width / expr * 0.98) + 'em';
+    const container = eq.closest('td, th, blockquote, li, section');
+    if (!inner || !container) return;
+    const pageWidth = (eq.closest('.appendix') ? 166 : 152) * 96 / 25.4;
+    const available = Math.min(container.clientWidth, pageWidth);
+    const actual = inner.getBoundingClientRect().width;
+    if (actual > available && available > 0)
+      eq.style.fontSize = (available / actual * 0.98) + 'em';
   });
 }
 window.addEventListener('beforeprint', fitPrintMath);

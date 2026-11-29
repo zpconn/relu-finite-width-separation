@@ -14,50 +14,15 @@ from html.parser import HTMLParser
 from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = [
-    ('manuscript.md', 'Manuscript'),
-    ('kernel-reference.md', 'Population kernel'),
-    ('smooth-theorem.md', 'Smoothness theorem'),
-    ('smooth_endpoint_counterexample.md', 'Smooth endpoint counterexample'),
-    ('kink_projection.md', 'Boundary projection'),
-    ('boundary_transport.md', 'Boundary transport'),
-    ('boundary-limit.md', 'Mirrored limit'),
-    ('endpoint_integrability.md', 'All-seed endpoints'),
-    ('endpoint_growth.md', 'Endpoint growth'),
-    ('gaussian_regularity.md', 'Gaussian characteristics'),
-    ('gaussian-limit.md', 'Gaussian limit'),
-    ('large_n.md', 'Large-grid coefficient'),
-    ('uniform-width.md', 'Joint width and grid limit'),
-    ('proof-audit.md', 'Fixed-grid proof audit'),
-    ('gaussian-proof-audit.md', 'Gaussian proof audit'),
-    ('gaussian_kink.md', 'Gaussian coefficient integration'),
-    ('boundary_control_check.md', 'Finite-width control'),
-    ('boundary_transport_precision.md', 'Coefficient precision'),
-    ('target-generality.md', 'Target generality'),
-    ('threshold-critical.md', 'Critical-scale gate changes'),
-    ('nonlinear-continuum.md', 'Nonlinear continuum validation'),
-    ('n3-calibration.md', 'Independent three-node calibration'),
-    ('n3_step.md', 'Matched step refinements'),
-    ('n3_event.md', 'Event-aware endpoint check'),
-    ('n3-endpoint-bound.md', 'Continuation beyond the numerical stop'),
-    ('n3_step_stream.md', 'Streaming the largest networks'),
-    ('n3-feedback-controls.md', 'Seed and kernel controls'),
-    ('n3-log-audit.md', 'Radial logarithmic correction'),
-    ('n3-curvature.md', 'Independent width curvature'),
-    ('n3-joint-inference.md', 'Joint width-model inference'),
-    ('smooth-boundary-audit.md', 'Smooth theorem and endpoint scope'),
-    ('full-network-audit.md', 'Nonlinear proof audit'),
-    ('gaussian-bridge.md', 'Gaussian initialization bridge'),
-    ('signed-row-threshold.md', 'Sufficient width for the endpoint'),
-    ('signed-row-audit.md', 'Log-free cubic width bound'),
-    ('threshold-necessity.md', 'Critical profile and necessity'),
-    ('critical-feedback.md', 'Signed feedback at critical width'),
-    ('critical-growing-horizon.md', 'Critical contrast at growing times'),
-    ('critical-static-resolvent.md', 'Frozen critical fluctuations'),
-    ('critical-tail-audit.md', 'Measured late-time critical alias'),
-    ('tier-one.md', 'Machine-checked results'),
-    ('related-work.md', 'Related work'),
-]
+SOURCES = (
+    'manuscript.md',
+    'smooth-proof.md',
+    'relu-proof.md',
+    'empirical-study.md',
+    'numerical-appendix.md',
+    'statement-audit.md',
+)
+APPENDICES = {'numerical-appendix.md': 'A', 'statement-audit.md': 'B'}
 escape = html.escape
 
 
@@ -67,14 +32,6 @@ def pandoc(args, data=None):
     if result.returncode:
         raise RuntimeError(result.stderr)
     return result.stdout
-
-
-def appendix_letter(index):
-    result = ''
-    while index:
-        index, remainder = divmod(index - 1, 26)
-        result = chr(ord('A') + remainder) + result
-    return result
 
 
 def docid(path):
@@ -93,8 +50,23 @@ def nodes(obj):
 
 
 def readable(inlines):
-    return ''.join(n['c'] if n['t']=='Str' else ' ' for n in nodes(inlines)
-                   if n['t'] in ('Str','Space','SoftBreak')).strip()
+    """Plain text for the window title, bookmarks and table of contents."""
+    parts = []
+    for node in inlines:
+        kind, value = node['t'], node.get('c')
+        if kind == 'Str':
+            parts.append(value)
+        elif kind in ('Space', 'SoftBreak', 'LineBreak'):
+            parts.append(' ')
+        elif kind in ('Code', 'Math'):
+            parts.append(value[-1])
+        elif kind in ('Emph', 'Strong', 'SmallCaps', 'Superscript', 'Subscript'):
+            parts.append(readable(value))
+        elif kind in ('Link', 'Image', 'Span', 'Quoted'):
+            parts.append(readable(value[1]))
+        else:
+            raise ValueError(f'Unsupported inline element in a heading: {kind}')
+    return ''.join(parts).strip()
 
 
 def normalized_tex(expr):
@@ -105,20 +77,82 @@ def normalized_tex(expr):
     return re.sub(r'\\tag\{([^{}]+)\}',r'\\qquad\\text{(\1)}',expr)
 
 
-def render(path, included):
+def prose_theorem_links(inlines, theorems):
+    """Link literal theorem references in ordinary prose, preserving punctuation."""
+    linked = []
+    i = 0
+    while i < len(inlines):
+        group = inlines[i:i + 3]
+        if (len(group) == 3 and group[0] == {'t': 'Str', 'c': 'Theorem'}
+                and group[1]['t'] in ('Space', 'SoftBreak') and group[2]['t'] == 'Str'):
+            match = re.fullmatch(r'([123])([.,;:)]*)', group[2]['c'])
+            if match and match[1] in theorems:
+                linked.append({'t': 'Link', 'c': [
+                    ['', [], []], [*group[:2], {'t': 'Str', 'c': match[1]}],
+                    [f'manuscript.md#{theorems[match[1]]}', '']]})
+                if match[2]:
+                    linked.append({'t': 'Str', 'c': match[2]})
+                i += 3
+                continue
+        linked.append(inlines[i])
+        i += 1
+    return linked
+
+
+def render(path, included, theorems):
     tree=json.loads(pandoc(['-f','markdown+tex_math_single_backslash','-t','json',str(path)]))
     slug=docid(path)
-    sections=[]
+    title = None
+    headings = [n for n in nodes(tree['blocks']) if n['t'] == 'Header']
+    if not headings:
+        raise ValueError(f'Missing chapter title in {path.name}')
+    base_level = headings[0]['c'][0]
+    if base_level not in (1, 2) or (path.name == SOURCES[0] and base_level != 1):
+        raise ValueError(f'Unexpected chapter heading level in {path.name}')
+    if path.name == SOURCES[0]:
+        for header in headings:
+            match = re.match(r'Theorem ([123])\b', readable(header['c'][2]))
+            if match:
+                theorems[match[1]] = header['c'][1][0]
+        if set(theorems) != {'1', '2', '3'}:
+            raise ValueError('Expected the three numbered main theorem headings in the opening chapter')
+    if path.name != 'statement-audit.md':
+        # Header, table cell, caption and already-authored link text are left intact.
+        for block in tree['blocks']:
+            if block['t'] == 'Para':
+                block['c'] = prose_theorem_links(block['c'], theorems)
+    sections = []
+    appendix = APPENDICES.get(path.name)
     for n in nodes(tree['blocks']):
-        kind, c=n['t'],n.get('c')
-        if kind=='Header':
-            level, attrs, content=c
-            is_title=level==1
-            attrs[0]=slug if is_title else slug+'--'+attrs[0]
-            if level==2 and path.name=='manuscript.md':
-                sections.append((attrs[0],readable(content)))
-            if path.name!='manuscript.md':
-                c[0]=min(6,level+1)
+        kind, c = n['t'], n.get('c')
+        if kind == 'Header':
+            level, attrs, content = c
+            text = readable(content)
+            if level == base_level:
+                if title is not None:
+                    raise ValueError(f'Multiple chapter titles in {path.name}')
+                title = text
+                attrs[0] = slug
+                if path.name == SOURCES[0]:
+                    for index, item in enumerate(content):
+                        if item['t'] == 'Str' and item['c'].endswith(':'):
+                            subtitle = content[index + 1:]
+                            if subtitle and subtitle[0]['t'] == 'Space':
+                                subtitle = subtitle[1:]
+                            if subtitle:
+                                content[index + 1:] = [{'t': 'Space'}, {'t': 'Span', 'c': [
+                                    ['', ['subtitle'], []], subtitle]}]
+                            break
+                if appendix and not re.match(r'Appendix\s+[A-Z]\b', text, re.I):
+                    content[:0] = [{'t': 'Str', 'c': f'Appendix {appendix}.'}, {'t': 'Space'}]
+            else:
+                attrs[0] = slug + '--' + attrs[0]
+            if re.match(r'Theorem\s+[1-3]\b', text):
+                attrs[1].append('theorem-heading')
+            if level == base_level + 1 or ('theorem-heading' in attrs[1] and level == base_level + 2):
+                sections.append((attrs[0], text))
+            if path.name != SOURCES[0]:
+                c[0] = min(6, level - base_level + 2)
         elif kind=='Math':
             c[1]=normalized_tex(c[1])
         elif kind in ('Image','Link'):
@@ -135,13 +169,29 @@ def render(path, included):
                 mime=mimetypes.guess_type(target.name)[0]
                 dest[0]=f'data:{mime};base64,'+base64.b64encode(target.read_bytes()).decode()
             elif target in included:
-                dest[0]='#'+docid(target)+(('--'+unquote(url.fragment)) if url.fragment else '')
+                fragment = unquote(url.fragment)
+                dest[0] = '#' + docid(target) + (('--' + fragment) if fragment and fragment != docid(target) else '')
+            elif target.suffix == '.lean' and url.fragment:
+                lines = re.fullmatch(r'L([1-9]\d*)(?:-L([1-9]\d*))?', url.fragment)
+                count = len(target.read_text().splitlines())
+                if not lines or not (1 <= int(lines[1]) <= int(lines[2] or lines[1]) <= count):
+                    raise ValueError(f'Invalid Lean line locator {dest[0]} in {path.name}')
+                dest[0] = quote(target.relative_to(ROOT).as_posix(), safe='/') + '#' + url.fragment
+                if path.name == 'statement-audit.md':
+                    line_span = lines[1] + ('–' + lines[2] if lines[2] else '')
+                    c[1].extend([{'t': 'Space'}, {
+                        't': 'Span',
+                        'c': [['', ['source-locator'], []], [
+                            {'t': 'Str', 'c': f'({target.name}:{line_span})'}]],
+                    }])
             else:
                 dest[0]=quote(target.relative_to(ROOT).as_posix(),safe='/')+('#'+url.fragment if url.fragment else '')
     body=pandoc(['-f','json','-t','html5','--mathml','--syntax-highlighting=none','--wrap=none'],json.dumps(tree))
     body=re.sub(r'(<math display="inline"[^>]*>.*?</math>)',
                 lambda m:'<span class="inline-equation">'+m[1]+'</span>',body,flags=re.DOTALL)
-    return body,sections
+    if title is None:
+        raise ValueError(f'Missing chapter title in {path.name}')
+    return body, title, sections
 
 
 class LinkCheck(HTMLParser):
@@ -160,7 +210,7 @@ class LinkCheck(HTMLParser):
         href=attr.get('href','')
         if href.startswith('#'):
             self.jumps.add(unquote(href[1:]))
-        elif href and not urlsplit(href).scheme and not (ROOT/unquote(urlsplit(href).path)).exists():
+        elif href and href != 'paper.pdf' and not urlsplit(href).scheme and not (ROOT/unquote(urlsplit(href).path)).exists():
             raise ValueError(f'Broken local source or data link {href}')
         if tag in ('img','script') and attr.get('src') and not attr['src'].startswith('data:'):
             raise ValueError(f'Unembedded resource {attr["src"]}')
@@ -172,28 +222,26 @@ def main():
     a=p.parse_args()
     if a.output.resolve().parent!=ROOT:
         p.error('Write the edition at the repository root so source and data links resolve.')
-    included={ROOT/path for path, label in SOURCES}
-    articles=[]; nav_sections=[]; nav_appendices=[]
-    for k,(name,label) in enumerate(SOURCES):
-        path=ROOT/name
-        body,sections=render(path,included)
-        if k==0:
-            title=readable(json.loads(pandoc(['-f','markdown','-t','json'],path.read_text().splitlines()[0]))['blocks'][0]['c'][2])
-            nav_sections=['<li><a href="#'+escape(ref)+'">'+escape(txt)+'</a></li>' for ref,txt in sections]
+    included = {ROOT / name for name in SOURCES}
+    articles, contents, theorems = [], [], {}
+    for name in SOURCES:
+        path = ROOT / name
+        body, chapter_title, sections = render(path, included, theorems)
+        if name == SOURCES[0]:
+            title = chapter_title
+            role = 'opening'
+            entries = [(docid(path), 'Overview'), *sections]
+            contents.append('<li class="opening-links">' + ''.join(
+                f'<a href="#{escape(ref)}">{escape(label)}</a>' for ref, label in entries) + '</li>')
         else:
-            letter=appendix_letter(k)
-            nav_appendices.append(f'<li><a href="#{docid(path)}"><span>{letter}</span>{escape(label)}</a></li>')
-            body=f'<div class="appendix-label">Appendix {letter}</div>'+body
-        source=f'<p class="source"><a href="{escape(name)}">Markdown source</a></p>'
-        articles.append(f'<article class="{"main-paper" if not k else "appendix"}">{body}{source}</article>')
-    print_contents=('<section class="print-contents" aria-label="Printed table of contents">'
-                    '<h2>Contents</h2><div><h3>Manuscript</h3><ol class="sections">'
-                    + ''.join(nav_sections) + '</ol><h3>Appendices</h3><ol class="appendices">'
-                    + ''.join(nav_appendices) + '</ol></div></section>')
-    articles[0]=articles[0].replace('<h2 ',print_contents+'<h2 ',1)
-    style=(ROOT/'paper/edition.css').read_text()
-    parts={'TITLE':escape(title),'STYLE':style,'SECTIONS':''.join(nav_sections),
-           'APPENDICES':''.join(nav_appendices),'TEXT':'\n'.join(articles)}
+            role = 'appendix' if name in APPENDICES else 'chapter'
+            label = chapter_title
+            if name in APPENDICES and not label.lower().startswith('appendix '):
+                label = f'Appendix {APPENDICES[name]}. {label}'
+            contents.append(f'<li><a href="#{docid(path)}">{escape(label)}</a></li>')
+        articles.append(f'<section class="{role} {docid(path)}">{body}</section>')
+    style = (ROOT / 'paper/edition.css').read_text()
+    parts = {'TITLE': escape(title), 'STYLE': style, 'CONTENTS': ''.join(contents), 'TEXT': '\n'.join(articles)}
     template=(ROOT/'paper/edition.html').read_text()
     document=re.sub(r'@@([A-Z]+)@@',lambda m:parts[m[1]],template)
     audit=LinkCheck()
@@ -206,7 +254,7 @@ def main():
     os.replace(out.name,a.output)
     nmath=document.count('<math ')
     nfig=document.count('src="data:image/')
-    print(f'{a.output.name}: {len(SOURCES)} documents, {len(nav_sections)} manuscript sections, '
+    print(f'{a.output.name}: four main chapters, two appendices, '
           f'{nmath} MathML expressions, {nfig} embedded figures')
 
 

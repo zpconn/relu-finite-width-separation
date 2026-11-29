@@ -1,4 +1,6 @@
-# What the Lean proofs establish
+# Tier 1 proofs in the archived companion study
+
+This chapter records the first formal checkpoint at `f7af390`. The current paper also proves the transfer to the coupled finite network and the infinite-time limits for both targets. [Current statement audit](statement-audit.md) · [Complete dual-kernel verification](formal/README.md)
 
 The independent three-node calibration cleared the preregistered precision gate before formalization began. The formal development uses Lean 4.35.0 and the circle-grid library from the pinned `release/layer-rate-bias` checkout. Its statements concern the network's empirical tangent kernel, an actual smooth nonlinear endpoint, and the isolated one-face ReLU transport. The fixed-grid passage from the coupled ReLU network to those face transports is proved in the mathematical manuscript. [Calibration decision](n3-calibration.md) · [Coupled-network proof](full-network-audit.md) · [Build and replay instructions](formal/README.md)
 

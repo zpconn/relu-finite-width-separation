@@ -1,52 +1,30 @@
-# Building the printable edition
+# Building the paper
 
-From the repository root run the following command with Python 3 and Pandoc
-available on the path. The build was checked with Python 3.12 and Pandoc 3.10.2.
+The six Markdown files at the repository root are the publication source, in reading order.
+
+1. [Manuscript and theorem statements](../manuscript.md)
+2. [Smooth and frozen proof](../smooth-proof.md)
+3. [Moving-gate proof](../relu-proof.md)
+4. [Empirical study](../empirical-study.md)
+5. [Numerical appendix](../numerical-appendix.md)
+6. [Statement audit](../statement-audit.md)
+
+Run the following commands from the repository root. The HTML build requires Python 3.10 or later and Pandoc 3. The PDF build also needs Chromium or Chrome Headless Shell and pypdf 6 installed in the Python environment. The PDF command regenerates both editions.
 
 ```sh
 python3 paper/build.py
-```
-
-Open the generated [paper.html](../paper.html) directly in a modern browser.
-The document contains the manuscript, mathematical appendices, coefficient
-checks, native MathML equations and figures. Links between included chapters
-resolve within the edition. Relative source and raw-data links resolve when
-the file is opened at the repository root. Images, mathematical rendering,
-navigation and typography require no network requests.
-
-The **Print edition** button opens the browser print dialog. Its A4 stylesheet
-supplies a two-column contents list, page numbers, table heading repetition,
-fitted display equations and new appendix pages. Choose **Save as PDF** to
-export a copy. The HTML retains native math semantics and a TeX annotation
-for each mathematical expression.
-
-The chapter list is in `build.py`, the document layout in `edition.html`,
-and the screen and print rules in `edition.css`. The builder fails on Pandoc
-conversion warnings, broken local paths and internal links, and duplicate
-document IDs. Rebuilding identical sources with the same Pandoc version
-produces identical output.
-
-## Portable PDF
-
-The [released PDF](../paper.pdf) contains tagged text and mathematics, an
-outline, internal appendix destinations, and A4 pagination. Source and data
-annotations use repository-relative URIs. Keep the PDF at the repository
-root to open these links in a reader that permits local file links.
-Public literature links retain their HTTPS destinations.
-
-The optional release command rebuilds the HTML, prints it locally with
-Chromium, and rewrites the generated file-URI annotations. It requires
-Pandoc, Chromium or `chrome-headless-shell`, and Python with `pypdf` 6.
-The release used pypdf 6.7.5. The command detects common Chromium executable
-names or accepts a path via `--chromium`. For a host that requires
-Chromium’s no-sandbox mode, pass `--no-sandbox` explicitly.
-
-```sh
 python3 paper/build_pdf.py
 ```
 
-The PDF build checks every page’s paper size, preserves the named
-destinations and print outline, checks the accessibility structure,
-and verifies that each relative source/data target exists. The build
-prints current page and link counts. Font and pagination details can
-vary across browser versions and installed fonts.
+Use `--chromium PATH` or the `CHROMIUM` environment variable to select a browser executable. On an isolated build host that requires the browser's no-sandbox mode, pass `--no-sandbox` explicitly. The production versions of Pandoc and pypdf are 3.10.2 and 6.16.2 respectively. Pagination can change with browser and font versions.
+
+The three figures are generated from the archived CSV results. To regenerate them and check their bytes against the checked-in PNG files, run the following commands in an environment with Matplotlib 3.10.8, NumPy 2.4.4, and Pillow 13.0.0. The check can run on its own and leaves the files untouched.
+
+```sh
+python3 paper/figures.py
+python3 paper/figures.py --check
+```
+
+The [HTML edition](../paper.html) opens directly from disk. It embeds the figures and uses native MathML with the original TeX annotations. Its contents navigation links to chapters and opening sections. The [A4 PDF](../paper.pdf) opens with the paper title and introduction and includes a bookmark outline, selectable text, and a tagged structure. Both editions link to the local Lean sources and archived data. Keep the edition beside the source tree to follow these links. Lean fragments such as `#L42` identify the line in the linked source. The statement audit also prints each Lean filename and line alongside its declaration.
+
+The HTML build checks included chapter titles, duplicate anchors, cross-chapter links, image embedding, local paths, and Lean line ranges. The PDF build checks A4 page dimensions, its outline and tags, the named destinations, and every local link after replacing the build machine's file URLs with repository-relative paths.

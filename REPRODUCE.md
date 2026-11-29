@@ -17,6 +17,19 @@ git rev-parse HEAD
 
 For the original shared workspace, use `release=$(realpath ../white-box-undetectable-structure/release/layer-rate-bias)` at the research repository root, and export `CIRCLE_PREDECESSOR="$release"`. The pinned checkout contains both `$release/layer-rates/width-runs.csv` and `$release/formal/lean-toolchain`. Record the current study commit printed by `git rev-parse HEAD` when reporting a replay.
 
+## Reproduce the paper
+
+The release bundles an offline HTML edition, a printable PDF, the source-line audit for Theorems 1–3 and the complete dual-kernel receipt. With the pinned Lean dependencies and scientific Python environment installed, the following commands rebuild the proof export in a fresh directory and verify both numerical archives with independent solvers.
+
+```sh
+python3 formal/verify.py --predecessor "$release" --workers 4 --report /tmp/circle-separation-replay
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 verify_archive.py --release "$release" --solvers
+python3 verify_next.py --release "$release" --solvers
+```
+
+The receipt records the exact Lean and dependency revisions and tool hashes. Compare the proof export SHA-256 and per-source digests with the released receipt. The numerical guides also explain how to regenerate the seven predecessor CSVs from the original executable inputs and reconstruct the three-node width and step extrapolations. The 155-page companion edition is available on Git branch `archive/companion-extensions`. [Formal replay](formal/README.md) · [Paper and figures](paper/README.md) · [Independent numerical replay](REPRODUCE-next.md)
+
 ## Inspect the released archive
 
 Run these commands from the repository root. The first command needs Python's standard library. It checks the requested widths, grids, seeds, targets, activation parameters, learning rates and refinements. It recomputes paired contrasts, checks matched initializations, verifies selected cell estimates against the seed data and compares the stored numerical artifacts with their SHA-256 inventory. The inventory covers every result CSV, NPZ, PNG and the separately archived reference and legacy tables. The full audit rejects a new result CSV until its design or summary has been checked. A valid inventory establishes byte identity to this archive. The semantic checks and independent solver comparisons test different properties of those bytes.
