@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this paper, empirical archive, or Lean 4 formalization, please cite this work."
-title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
+title: "Moving ReLU Gates Break O(1/m) Finite-Width NTK Scaling: A Machine-Checked Separation"
 type: software
 authors:
   - family-names: "Conn"
@@ -30,17 +30,17 @@ keywords:
   - "mirrored initialization"
   - "Lean 4"
   - "formalized mathematics"
-repository-code: "https://github.com/zpconn/circle-finite-width-separation"
-url: "https://github.com/zpconn/circle-finite-width-separation"
+repository-code: "https://github.com/zpconn/relu-finite-width-separation"
+url: "https://github.com/zpconn/relu-finite-width-separation"
 license: "Apache-2.0"
 version: "1.0.0"
 date-released: "2026-11-29"
 preferred-citation:
   type: unpublished
-  title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
+  title: "Moving ReLU Gates Break O(1/m) Finite-Width NTK Scaling: A Machine-Checked Separation"
   authors:
     - family-names: "Conn"
       given-names: "Zach"
       email: "zpconn@gmail.com"
   year: 2026
-  url: "https://github.com/zpconn/circle-finite-width-separation/blob/main/paper/paper.pdf"
+  url: "https://github.com/zpconn/relu-finite-width-separation/blob/main/paper/paper.pdf"

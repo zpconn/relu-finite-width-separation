@@ -25,9 +25,9 @@ repository:
   role: "substantive-development"
 
 sources:
-  - title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
+  - title: "Moving ReLU Gates Break O(1/m) Finite-Width NTK Scaling: A Machine-Checked Separation"
     authors: ["Zach Conn"]
-    id: "https://github.com/zpconn/circle-finite-width-separation/blob/main/paper/paper.pdf"
+    id: "https://github.com/zpconn/relu-finite-width-separation/blob/main/paper/paper.pdf"
     type: "original-proof"
     location: "Theorems 1–3, Sections 1–5, Appendices A–B"
     relationship: "formalizes"

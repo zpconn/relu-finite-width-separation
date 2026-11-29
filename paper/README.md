@@ -1,6 +1,6 @@
 # Manuscript
 
-**Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation**
+**Moving ReLU Gates Break O(1/m) Finite-Width NTK Scaling: A Machine-Checked Separation**
 
 Zach Conn
 
@@ -37,8 +37,8 @@ The last command compiles the archive in a fresh directory with shell escape dis
 
 | Artifact | Release SHA-256 |
 |---|---|
-| PDF | `278e10f2da52d407a8b0cc03e4b6c7a162223b963c853bd38b76b68f83451347` |
-| Standalone typesetting archive | `4168c62126d60b6099ee1f0c847591a77832240d3d1038c97eb1ac92a84f53a7` |
+| PDF | `b29a46b13e3ed68f7c62090162fee2c2e32d9e78d9256da9cf675cb10681add4` |
+| Standalone typesetting archive | `1b68c32af22aafb3694c8f22904d63e7af31e305d45b3cf7ff9fe8694406509d` |
 | Embedded proof and figure supplement | `5dc3d018d56bbfca89ad6b52e6982be32b5776bc46df4392ceae0603cef062e0` |
 
 ```sh

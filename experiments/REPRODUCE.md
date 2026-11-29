@@ -2,16 +2,16 @@
 
 ## Obtain the release and predecessor
 
-The current study is in the private `zpconn/circle-finite-width-separation` repository. Its default branch is `main`. Use Git credentials with read access to that repository. The scientific predecessor is the public `zpconn/layer-rate-bias` repository. The following setup checks out the pinned predecessor and defines its absolute path for both numerical and Lean verifiers.
+The current study is in the `zpconn/relu-finite-width-separation` repository. Its default branch is `main`. The scientific predecessor is the public `zpconn/layer-rate-bias` repository. The following setup checks out the pinned predecessor and defines its absolute path for both numerical and Lean verifiers.
 
 ```sh
 study_root=$(mktemp -d)
-git clone https://github.com/zpconn/circle-finite-width-separation.git "$study_root/circle-finite-width-separation"
+git clone https://github.com/zpconn/relu-finite-width-separation.git "$study_root/relu-finite-width-separation"
 git clone https://github.com/zpconn/layer-rate-bias.git "$study_root/layer-rate-bias"
 release="$study_root/layer-rate-bias"
 git -C "$release" checkout --detach 5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895
 export CIRCLE_PREDECESSOR="$release"
-cd "$study_root/circle-finite-width-separation/experiments"
+cd "$study_root/relu-finite-width-separation/experiments"
 git rev-parse HEAD
 ```
 

@@ -1,6 +1,6 @@
 <a id="manuscript"></a>
 
-# Moving ReLU Gates Break the $`O(1/m)`$ Finite-Width Bias Law: <span class="subtitle">A Machine-Checked Separation</span>
+# Moving ReLU Gates Break $`O(1/m)`$ Finite-Width NTK Scaling: <span class="subtitle">A Machine-Checked Separation</span>
 
 **Author** Zach Conn
 

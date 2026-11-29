@@ -1,4 +1,4 @@
-# Moving ReLU Gates Break the $`O(1/m)`$ Finite-Width Bias Law: A Machine-Checked Separation
+# Moving ReLU Gates Break $`O(1/m)`$ Finite-Width NTK Scaling: A Machine-Checked Separation
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Lean 4.35.0](https://img.shields.io/badge/Lean-4.35.0-informational.svg)](formal/lean-toolchain)
@@ -8,22 +8,31 @@
 **Author:** Zach Conn  
 **Manuscript:** [PDF with embedded proof archive](paper/paper.pdf) · [Read on GitHub](paper/paper-reader.md) · [Offline HTML](paper/paper.html) · [arXiv source archive](paper/paper-sources.zip) · [First-principles derivation](docs/from-first-principles.md) · [Proof guide](docs/proof-guide.md)
 
-Two copies of a two-layer neural network start from identical mirrored Gaussian weights, train on the same equally spaced labeled points on the unit circle, and differ only in the hidden-layer learning rate ($`\tau = 1/2`$ vs. $`\tau = 2`$). How accurately does the infinite-width Neural Tangent Kernel (NTK) predict the difference between their circle-averaged predictions at finite physical width $`m = 2L`$?
+Perturbative finite-width expansions around the Neural Tangent Kernel (NTK) predict $`O(1/m)`$ signed corrections under mirrored initialization. This repository provides a **machine-checked Lean 4 proof** that moving ReLU activation gates break that $`O(1/m)`$ law at leading order—dropping it to $`\Theta(m^{-1/2})`$ across every measurable selection of global Clarke flows—while smooth $`C^3`$ activations and globally frozen-gate ReLU both remain $`O(1/m)`$.
 
-- For every $`C^3`$ activation with bounded first three derivatives and positive-definite population Gram, the signed bias is $`O(1/m)`$ through exponentially long training horizons and on a common high-probability interpolating endpoint event (with a bounded $`C^\infty`$ counterexample proving infinite-time conditioning is necessary).
-- Globally freezing the ReLU gates preserves both-layer training and the exact same initial tangent kernel almost surely, yet still obeys the **unconditional** $`O(1/m)`$ endpoint law.
-- Allowing ReLU gates to move breaks the $`O(1/m)`$ law unconditionally to $`\Theta(m^{-1/2})`$ on every odd grid $`N \ge 3`$, across **every** measurable selection of global Clarke flows, with strictly positive target-dependent coefficients scaling as $`\Theta(N/\sqrt{m})`$ on $`y_i = 1 + \cos(2\pi i/N)`$ versus $`\Theta(1/\sqrt{m})`$ with pure Filippov sliding ($`D_1(t) = 0`$, $`D_2(t) < 0`$ a.e.) on $`y_i = 1`$.
+### Finite-Width Separation at a Glance
+
+On any fixed odd $`N`$-point regular circle grid ($`N \ge 3`$) with mirrored Gaussian initialization ($`m = 2L`$, $`f_0 \equiv 0`$) and shared-seed hidden learning rates $`\tau \in \{1/2, 2\}`$:
+
+| Model | Signed Shortfall $`S_m`$ vs. NTK | Infinite-Time Status | Grid Scaling & Mechanism |
+|---|---|---|---|
+| **Smooth $`C^3`$** (bounded $`\sigma',\sigma'',\sigma'''`$, PD Gram) | $`O(1/m)`$ | Holds on $`0 \le t \le e^{cm}`$ & high-prob. interpolating event $`G_m`$; conditioning sharp via bounded $`C^\infty`$ counterexample | Mirrored parity cancels first-order drift |
+| **Globally Frozen ReLU** (both layers trained, initial gates fixed) | $`O(1/m)`$ | **Unconditional** $`|S_m(\infty)| \le C/m`$ for all even $`m \ge 2`$ | Same initial kernel as live ReLU; polynomial all-seed length bounds ($`CB^{18}`$) |
+| **Live ReLU** ($`y_j = 1`$, constant target) | $`\Theta(m^{-1/2})`$ ($`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N) > 0`$) | **Unconditional** across every measurable global Clarke selection | $`\kappa_{\mathrm{mir}}^{\mathrm{const}}(N) \to \frac{21\pi^3}{800} \approx 0.8139`$; driven **purely by Filippov sliding** ($`D_1 = 0`$, $`D_2 < 0`$ a.e.) |
+| **Live ReLU** ($`y_j = 1 + \cos u_j`$, mixed target) | $`\Theta(m^{-1/2})`$ ($`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N) > 0`$) | **Unconditional** across every measurable global Clarke selection | $`\kappa_{\mathrm{mir}}^{\mathrm{mix}}(N)/N \to L_{\mathrm{mix}} \approx 0.5393`$ ($`\Theta(N/\sqrt{m})`$), breaking NTK target invariance |
+
+![Decay exponents of the signed shortfall across mirrored frozen ReLU, live ReLU, smooth activations, and independent Gaussian LeakyReLU](paper/figures/activation-separation.png)
 
 ---
 
 ## Why This Matters in Machine Learning Theory
 
-Infinite-width NTK theory and finite-width perturbative frameworks (the neural tangent hierarchy, Feynman-diagrammatic $`1/m`$ expansions, and effective field theories of deep learning) model finite-width corrections as analytic series in $`1/m`$ around lazy training. Under antisymmetrical (mirrored) initialization, the random initial output vanishes identically and first-order smooth kernel drift cancels, yielding an $`O(1/m)`$ law for smooth networks. This project proves—mechanically in Lean 4—four structural facts for standard ReLU networks:
+Infinite-width NTK theory and systematic finite-width perturbation frameworks—the neural tangent hierarchy, Feynman-diagrammatic $`1/m`$ expansions, and effective field theories of wide networks—treat finite-width corrections as analytic series in inverse width $`1/m`$. Mechanically in Lean 4, this project establishes four structural consequences for deep learning theory:
 
-1. **Smooth $`1/m`$ asymptotics fail at leading order for ReLU.** Even under mirrored initialization and standard NTK parameterization, live ReLU satisfies $`m S_m(\infty) \to +\infty`$ on every odd grid $`N \ge 3`$.
-2. **Causal isolation of activation boundaries and Filippov sliding.** Globally frozen ReLU updates both layers from identical initial weights and tangent kernels yet obeys $`|S_m(\infty)| \le C/m`$. Thus the $`\Theta(m^{-1/2})`$ bias is caused specifically by gate crossings and sliding on activation hyperplanes; on the constant target, fractional Clarke/Filippov sliding gates ($`g^2 < g`$ on $`(0,1)`$) drive the entire leading macroscopic bias while the linear gate defect $`D_1`$ vanishes identically.
-3. **Target-dependent scaling breaks kernel-only invariance.** Both $`y_i = 1`$ and $`y_i = 1 + \cos(2\pi i/N)`$ share the exact same population NTK benchmark $`c_N(\infty)`$ on every grid, yet moving ReLU gates separate them at leading order: $`\Theta(N/\sqrt{m})`$ versus $`\Theta(1/\sqrt{m})`$.
-4. **Sharpness of infinite-time conditioning vs. ReLU homogeneity.** Smooth activations with uniformly bounded derivatives of all orders can still exhibit nonintegrable infinite-time contrasts due to rare convergent interpolating draws, whereas ReLU's homogeneity supplies universal polynomial all-seed length bounds ($`CB^{18}`$ in weighted parameter length and $`CB^{37}`$ in terminal circle readout).
+1. **Smooth $`1/m`$ perturbation theory fails at leading exponent for ReLU.** Even inside standard NTK parameterization with mirrored initialization (where $`f_0 \equiv 0`$ and smooth first-order drift cancels), live ReLU satisfies $`m S_m(\infty) \to +\infty`$ on every odd grid $`N \ge 3`$.
+2. **Causal isolation of gate crossings and Filippov sliding.** Globally frozen ReLU trains both layers from identical weights and almost surely the identical initial tangent kernel yet obeys $`|S_m(\infty)| \le C/m`$. On the constant target, the linear gate defect vanishes ($`D_1(t) = 0`$ a.e.) while fractional Filippov sliding gates ($`g^2 < g`$ on $`(0,1)`$) produce $`D_2(t) < 0`$, proving that nonsmooth sliding generates a leading macroscopic bias.
+3. **Target-geometry dependence breaks NTK-level invariance.** Both $`y_j = 1`$ and $`y_j = 1 + \cos(2\pi j/N)`$ have grid mean $`1`$ and therefore the exact same infinite-width NTK benchmark $`c_N(\infty)`$ on every grid, yet moving ReLU gates separate them at leading order: $`\Theta(N/\sqrt{m})`$ versus $`\Theta(1/\sqrt{m})`$.
+4. **Infinite-time conditioning vs. ReLU homogeneity.** Uniformly bounded derivatives of all orders do not prevent nonintegrable infinite-time expectations (Theorem 1(4)), whereas ReLU's homogeneity yields universal polynomial all-seed trajectory bounds ($`CB^{18}`$ in weighted parameter length and $`CB^{37}`$ in terminal circle readout), guaranteeing unconditional endpoint integrability across all Clarke selections.
 
 ---
 
@@ -105,7 +114,7 @@ See [`paper/Makefile`](paper/Makefile) and [`paper/README.md`](paper/README.md) 
 | [`Comparator/comparator.json`](Comparator/comparator.json) | Formal comparator manifest (`Challenge.Basic` vs. `Solution.Basic`, standard axioms only) |
 | [`VerifyAxioms.lean`](VerifyAxioms.lean), [`scripts/verify_challenge.py`](scripts/verify_challenge.py) | 46-theorem axiom audit and automated Mathlib-only / kernel `Expr` / axiom verifier |
 | [`formal/`](formal/) | 217 kernel-verified Lean 4.35.0 modules, `build.py`, `verify.py`, and `verification-1b/` double-kernel receipts |
-| [`paper/`](paper/) | Six-chapter manuscript source, AMS-LaTeX templates, `paper.pdf`, `paper.html`, `paper-reader.md`, `paper-sources.zip`, `proof-sources.zip`, `00README.json`, `Makefile` |
+| [`paper/`](paper/) | Six-chapter AMS manuscript source, LaTeX templates, `paper.pdf`, `paper.html`, `paper-reader.md`, `paper-sources.zip`, `proof-sources.zip`, `00README.json`, `Makefile` |
 | [`experiments/`](experiments/) | C++/Python solvers, archived calibration tables up to $`2^{31}`$ neurons, and verification scripts |
 | [`docs/`](docs/) | First-principles derivation and Lean proof guide |
 | [`formalization.yaml`](formalization.yaml) | Machine-readable formalization metadata (Palomar `v0.4` schema) |
@@ -118,6 +127,6 @@ See [`paper/Makefile`](paper/Makefile) and [`paper/README.md`](paper/README.md) 
 
 Released under the [Apache License, Version 2.0](LICENSE) (see also [NOTICE](NOTICE) and [LICENSE.predecessor](LICENSE.predecessor)). For citation metadata, see [`CITATION.cff`](CITATION.cff) and [`paper/references.bib`](paper/references.bib).
 
-> Zach Conn (2026). *Moving ReLU Gates Break the $`O(1/m)`$ Finite-Width Bias Law: A Machine-Checked Separation*.
+> Zach Conn (2026). *Moving ReLU Gates Break $`O(1/m)`$ Finite-Width NTK Scaling: A Machine-Checked Separation*.
 
-The [companion archive](https://github.com/zpconn/circle-finite-width-separation/tree/archive/companion-extensions) preserves the 155-page research dossier, including its growing-grid and Gaussian-transfer analyses.
+The [companion archive](https://github.com/zpconn/relu-finite-width-separation/tree/archive/companion-extensions) preserves the 155-page research dossier, including its growing-grid and Gaussian-transfer analyses.

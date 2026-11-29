@@ -17,7 +17,7 @@ PAPER = Path(__file__).resolve().parent
 ROOT = PAPER.parent
 PARTS = ("manuscript", "smooth-proof", "relu-proof", "empirical-study",
          "numerical-appendix", "statement-audit")
-REPOSITORY = "https://github.com/zpconn/circle-finite-width-separation/blob/"
+REPOSITORY = "https://github.com/zpconn/relu-finite-width-separation/blob/"
 EPOCH = "1783814400"
 
 
