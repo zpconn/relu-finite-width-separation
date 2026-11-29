@@ -8,6 +8,8 @@ Zach Conn
 
 ## Read the paper
 
+The 33-page preprint places the main text and its three figures on pages 1–23, the references on page 24, and the numerical methods and statement audit on pages 25–33.
+
 The [opening chapter](manuscript.md) defines the experiment and states Theorems 1–3. The [smooth and frozen argument](smooth-proof.md) establishes the inverse-width bound. The [moving-gate argument](relu-proof.md) identifies the leading endpoint correction, including the three-node release and the two grid limits. The [empirical study](empirical-study.md) compares that prediction with trained networks. The appendices give the [numerical methods](numerical-appendix.md) and a [declaration-by-declaration statement audit](statement-audit.md).
 
 The PDF, GitHub reader and HTML edition use those same six chapters and the same BibTeX database. The [reference notes](references-check.md) identify the claim supported by each citation and its primary source. The HTML embeds its figures and mathematical rendering for reading from disk. Its source and data links resolve in a checkout.
@@ -32,6 +34,12 @@ python3 paper/check_arxiv.py --pack --stage "$stage" --reference paper/paper.pdf
 The last command compiles the archive in a fresh directory with shell escape disabled, compares the PDF with the release build, and reads back the embedded supplement. The archived TeX includes its formatted bibliography. Readers can typeset it without Pandoc, the Git repository or a network connection.
 
 ## Check a download
+
+| Artifact | Release SHA-256 |
+|---|---|
+| PDF | `9685719af25feda35d4db154b71249cf5142f9fffe9a6472856cb0ff145d514c` |
+| Standalone typesetting archive | `d3741bee5598a9ed0e3855abd6db82af3d6e7d6977fb2214f015367f7ccd65cb` |
+| Embedded proof and figure supplement | `6792305d880370c9426fcd33cb5ce9b77c1285ec0a141fc55895af0f3cca6558` |
 
 ```sh
 python3 paper/build.py --check

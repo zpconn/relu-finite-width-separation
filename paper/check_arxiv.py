@@ -87,7 +87,7 @@ def isolated_build(files, directory):
     for key in ("TEXINPUTS", "BIBINPUTS", "BSTINPUTS", "TEXMFOUTPUT"):
         env.pop(key, None)
     print(subprocess.check_output(["pdflatex", "--version"], text=True).splitlines()[0], flush=True)
-    for _ in range(2):
+    for _ in range(3):
         run = subprocess.run(["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
                               "-file-line-error", "-recorder", "paper.tex"], cwd=directory, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

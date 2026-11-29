@@ -3,12 +3,13 @@
 Extract the entire source ZIP into an empty directory. It contains the
 self-contained `paper.tex`, the three figures used in the paper, and
 `proof-sources.zip`. The bibliography is typeset in `paper.tex`.
-The build uses pdfLaTeX with the standard AMS article class and two passes.
+The build uses pdfLaTeX with the standard AMS article class and three passes.
 From the extracted directory, run
 
 ```sh
 sha256sum -c SHA256SUMS
 export SOURCE_DATE_EPOCH=1783814400 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C
+pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error -file-line-error paper.tex
 pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error -file-line-error paper.tex
 pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error -file-line-error paper.tex
 ```

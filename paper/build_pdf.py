@@ -44,10 +44,6 @@ def walk(value):
             yield from walk(item)
 
 
-def new_heading(level, identifier, text):
-    return node("Header", [level, [identifier, ["unnumbered"], []], [node("Str", text)]])
-
-
 def label_paragraph(blocks, label):
     line = blocks.pop(0)["c"]
     if line[0]["t"] == "Strong" and plain(line[0]["c"]) == label and line[1]["t"] == "Space":
@@ -131,7 +127,7 @@ def transform_links(blocks, part, headers, revision):
         elif kind == "Math" and value[0]["t"] == "DisplayMath":
             # Two independent limits in Theorem 3 share a display in Markdown.
             # Stack them on the narrower print measure without changing either.
-            if "0.81391476285786" in value[1] and r"\qquad" in value[1]:
+            if r"\kappa_{\rm mir}^{\rm const}(N)\longrightarrow" in value[1] and r"\qquad" in value[1]:
                 value[1] = r"\begin{gathered}" + value[1].replace(r"\qquad", r"\\") + r"\end{gathered}"
         elif kind == "Table":
             cols = value[2]
@@ -205,8 +201,10 @@ def build(directory, args):
     directory.mkdir(parents=True, exist_ok=True)
     attachment = directory / "proof-sources.zip"
     write_attachment(attachment)
-    manifest = PAPER / "source-revision.json"
-    revision = args.revision or json.loads(manifest.read_text())["revision"]
+    manifest = json.loads((PAPER / "source-revision.json").read_text())
+    if manifest["repository"] + "/blob/" != REPOSITORY:
+        raise ValueError("Unexpected source repository in the release manifest")
+    revision = args.revision or manifest["revision"]
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Expected a full source commit hash")
     pandoc = os.environ.get("PANDOC", "pandoc")
@@ -226,7 +224,8 @@ def build(directory, args):
     if args.prepare_only:
         return
     engine = os.environ.get("PDFLATEX", "pdflatex")
-    for _ in range(2):
+    # Longtables and page references settle on the third pass on a clean tree.
+    for _ in range(3):
         result = subprocess.run([engine, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
                                  "-file-line-error", "paper.tex"], cwd=directory, env=env, capture_output=True)
         if result.returncode:
