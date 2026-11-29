@@ -1,0 +1,183 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "CircleFiniteWidth"
+  description: >-
+    A machine-checked Lean 4 separation of finite-width layer-rate bias on odd
+    regular circle grids: under mirrored Gaussian initialization, C^3
+    activations with bounded derivatives and positive-definite population Grams
+    satisfy an O(1/m) signed bias law through exponentially long horizons and on
+    high-probability interpolating endpoints (with a bounded C^infinity
+    counterexample proving conditioning is necessary), globally frozen ReLU
+    satisfies the unconditional O(1/m) endpoint law, and live moving-gate ReLU
+    obeys an exact Theta(m^(-1/2)) endpoint separation with strictly positive
+    target-dependent coefficients across every measurable selection of global
+    Clarke flows—scaling as Theta(N / sqrt(m)) with certified limit L_mix in
+    (0.53930430860, 0.53930430862) on the mixed target 1 + cos(u) versus
+    Theta(1 / sqrt(m)) with limit 21*pi^3/800 and pure Filippov sliding
+    (D_1 = 0, D_2 < 0 a.e.) on the constant target 1.
+  authors: ["Zach Conn"]
+  responsible_maintainers: ["Zach Conn"]
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
+    authors: ["Zach Conn"]
+    id: "https://github.com/zpconn/circle-finite-width-separation/blob/main/paper/paper.pdf"
+    type: "original-proof"
+    location: "Theorems 1–3, Sections 1–5, Appendices A–B"
+    relationship: "formalizes"
+    author_endorsement: "participated"
+    note: >-
+      Original manuscript accompanying this repository (paper/manuscript.md,
+      paper/smooth-proof.md, paper/relu-proof.md, paper/statement-audit.md, and
+      the compiled AMS preprint paper/paper.pdf). Zach Conn directed the
+      research program, designed the experiments and formalization milestones,
+      and maintains the repository and manuscript; AI systems assisted with
+      proof development, Lean 4 formalization, and manuscript editing under the
+      author's direction.
+  - title: "Steering a Network's Inductive Bias with the Hidden-Layer Learning Rate"
+    authors: ["Zach Conn"]
+    id: "https://github.com/zpconn/layer-rate-bias/blob/5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895/paper/paper-reader.md"
+    type: "preprint"
+    location: "Pinned repository revision 5f4f35d"
+    relationship: "extends"
+    author_endorsement: "participated"
+    note: >-
+      Predecessor formalization and circle two-rate benchmark; 48 pinned modules
+      from commit 5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895 are imported directly
+      and cryptographically verified in formal/verification-1b/receipt.json.
+  - title: "Neural Tangent Kernel: Convergence and Generalization in Neural Networks"
+    authors: ["Arthur Jacot", "Franck Gabriel", "Clément Hongler"]
+    id: "https://proceedings.neurips.cc/paper/2018/hash/5a4be1fa34e62bb8a6ec6b91d2462f5a-Abstract.html"
+    type: "article"
+    location: "NeurIPS 31 (2018)"
+    relationship: "background"
+    note: >-
+      Infinite-width Neural Tangent Kernel benchmark against which finite-width
+      signed shortfalls are measured.
+  - title: "Optimization and Nonsmooth Analysis"
+    authors: ["Frank H. Clarke"]
+    id: "https://doi.org/10.1137/1.9781611971309"
+    type: "book"
+    location: "SIAM, 1990, Chapter 2"
+    relationship: "background"
+    note: >-
+      Generalized gradient and Clarke differential inclusion setting for live
+      moving-gate ReLU trajectories.
+  - title: "Differential Equations with Discontinuous Righthand Sides: Control Systems"
+    authors: ["A. F. Filippov"]
+    id: "https://doi.org/10.1007/978-94-015-7793-9"
+    type: "book"
+    location: "Springer, 1988"
+    relationship: "background"
+    note: >-
+      Sliding-mode differential inclusion framework for attracting activation
+      hyperplanes in Theorem 3.
+
+related_formalizations:
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    note: "Pinned at revision 56a005855ea17e0b0958f73ec801ae140b0a1679 in the predecessor's lake-manifest.json (Lean v4.35.0)."
+  - id: "https://github.com/zpconn/layer-rate-bias"
+    relationship: "builds-on"
+    note: "Pinned at public commit 5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895 (48 imported modules, Apache-2.0)."
+
+classification:
+  arxiv: ["cs.LG", "stat.ML", "math.PR"]
+  msc2020: ["68T07", "34A60", "49J52", "60F05", "68V20"]
+
+status:
+  scope: >-
+    Complete unconditional formalization of Theorems 1, 2, and 3 across 217
+    local Lean 4 modules in formal/ plus 48 pinned predecessor modules (265
+    modules, 7,676 safe declarations, 6,140 theorems, verified by both
+    leanchecker and leanchecker-paranoid in formal/verification-1b/), paired
+    with an additive Mathlib-only formal specification in Challenge/Basic.lean,
+    a zero-sorry proof in Solution/Basic.lean, Comparator/comparator.json, and
+    VerifyAxioms.lean (46 audited headline declarations). Zero sorries in all
+    proofs and strictly Lean's three standard axioms.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Quot.sound", "Classical.choice"]
+  main_results:
+    - declaration: "CircleFiniteWidth.Challenge.smooth_and_frozen_inverse_width_law"
+      file: "Solution/Basic.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "Comparator/comparator.json"
+    - declaration: "CircleFiniteWidth.Challenge.moving_relu_sqrt_width_separation"
+      file: "Solution/Basic.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "Comparator/comparator.json"
+    - declaration: "CircleFiniteWidth.Challenge.large_grid_limits_and_pure_sliding"
+      file: "Solution/Basic.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "Comparator/comparator.json"
+
+automation:
+  methods:
+    - method: "manual"
+      tool_setup: >-
+        Zach Conn directed the research program, formulated the paired
+        learning-rate separation problem and experimental cohorts, and maintains
+        the repository, Lean proof archive, and manuscript.
+    - method: "agent"
+      framework: "Antigravity and AI coding assistants"
+      tool_setup: >-
+        AI research and coding assistants supported Lean 4 proof engineering,
+        refactoring, standalone Mathlib-only Challenge/Solution comparator
+        packaging, and AMS-LaTeX manuscript polishing under the author's
+        direction; every formal claim is verified by Lean 4.35.0, leanchecker,
+        and leanchecker-paranoid.
+  notes: >-
+    All 265 proof modules in formal/verification-1b/ are kernel-replayed by
+    both leanchecker and leanchecker-paranoid with zero sorries and strictly
+    [propext, Classical.choice, Quot.sound]; Challenge/Basic.lean compiles
+    using only Mathlib and matches Solution/Basic.lean with exact kernel Expr
+    equality.
+
+fidelity:
+  divergences: >-
+    The canonical comparator specification Challenge/Basic.lean imports only
+    Mathlib (zero project-local or predecessor imports) and states Theorems 1–3
+    directly over Mathlib primitives. In Theorem 1, the comparator states the
+    smooth and frozen inverse-width laws for every measurable global mirrored
+    ODE solution pair (plus existence), which is strictly stronger than
+    evaluating only a single canonical trajectory constructor. In Theorem 3,
+    kappa_mix and kappa_const are quantified as any functions realizing the
+    moving-ReLU root-width endpoint limits of Theorem 2 on all odd N >= 3,
+    which uniquely determines them on odd N >= 3 by Hausdorff uniqueness of
+    limits in R.
+
+review:
+  status: "agent-reviewed"
+  notes: >-
+    Double-kernel replay via leanchecker and leanchecker-paranoid over all
+    7,676 safe declarations (formal/verification-1b/receipt.json), Mathlib-only
+    Challenge/Solution kernel Expr equality check (scripts/verify_challenge.py),
+    46-theorem axiom audit (VerifyAxioms.lean), offline proof-supplement check
+    (paper/proof_attachment.py), and isolated pdfLaTeX rebuild check
+    (paper/check_arxiv.py) all pass. Independent human mathematician peer review
+    has not yet been performed.
+
+alignment:
+  statements:
+    - source: "Theorem 1 (Smooth C^3 and globally frozen ReLU O(1/m) laws, plus C^infinity sharpness counterexample)"
+      lean: "CircleFiniteWidth.Challenge.smooth_and_frozen_inverse_width_law"
+      module: "Solution.Basic"
+      status: "Proved (backed by HeadlineSmooth.smooth_law, HeadlineSmooth.frozen_law, HeadlineSmooth.frozen_every_seed, HeadlineSmooth.sharpness, SmoothBiasTheorem.*, and StrataEndpoint.*)."
+    - source: "Theorem 2 (Moving-ReLU Theta(m^(-1/2)) signed endpoint law and O(1/m) separation for all measurable global Clarke selections)"
+      lean: "CircleFiniteWidth.Challenge.moving_relu_sqrt_width_separation"
+      module: "Solution.Basic"
+      status: "Proved (backed by HeadlineReLU.coupled_law, HeadlineReLU.mixed_endpoint, HeadlineReLU.constant_endpoint, HeadlineReLU.separation, and ReLUClarkeExperiment.*)."
+    - source: "Theorem 3 (Target-dependent large-grid limits and constant-target pure-sliding gate moments)"
+      lean: "CircleFiniteWidth.Challenge.large_grid_limits_and_pure_sliding"
+      module: "Solution.Basic"
+      status: "Proved (backed by HeadlineReLU.coefficient_limits, HeadlineReLU.odd_ratio_tendsto, HeadlineReLU.pure_sliding, CircleKappa.continuumPaired_enclosure, and CircleConstKappa.*)."

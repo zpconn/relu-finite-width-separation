@@ -1,0 +1,14 @@
+{
+  "challenge_module": "Challenge.Basic",
+  "solution_module": "Solution.Basic",
+  "theorem_names": [
+    "CircleFiniteWidth.Challenge.smooth_and_frozen_inverse_width_law",
+    "CircleFiniteWidth.Challenge.moving_relu_sqrt_width_separation",
+    "CircleFiniteWidth.Challenge.large_grid_limits_and_pure_sliding"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

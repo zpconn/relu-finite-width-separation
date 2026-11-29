@@ -8,7 +8,7 @@ Zach Conn
 
 ## Read the paper
 
-The 33-page preprint places the main text and its three figures on pages 1–23, the references on page 24, and the numerical methods and statement audit on pages 25–33.
+The 36-page preprint places the main text and its three figures on pages 1–25, the references on pages 25–26, and the numerical methods and statement audit (with the Mathlib-only formalization certificate) on pages 27–36.
 
 The [opening chapter](manuscript.md) defines the experiment and states Theorems 1–3. The [smooth and frozen argument](smooth-proof.md) establishes the inverse-width bound. The [moving-gate argument](relu-proof.md) identifies the leading endpoint correction, including the three-node release and the two grid limits. The [empirical study](empirical-study.md) compares that prediction with trained networks. The appendices give the [numerical methods](numerical-appendix.md) and a [declaration-by-declaration statement audit](statement-audit.md).
 
@@ -37,9 +37,9 @@ The last command compiles the archive in a fresh directory with shell escape dis
 
 | Artifact | Release SHA-256 |
 |---|---|
-| PDF | `9685719af25feda35d4db154b71249cf5142f9fffe9a6472856cb0ff145d514c` |
-| Standalone typesetting archive | `d3741bee5598a9ed0e3855abd6db82af3d6e7d6977fb2214f015367f7ccd65cb` |
-| Embedded proof and figure supplement | `6792305d880370c9426fcd33cb5ce9b77c1285ec0a141fc55895af0f3cca6558` |
+| PDF | `55936348e3a9a697b4f2e3313e14e09b187f091be86ca8f4ee90d8970857b85c` |
+| Standalone typesetting archive | `4805f4acd81b225a71a350fec03c54f7982dcee30071e3c0649d61d11d32f4ad` |
+| Embedded proof and figure supplement | `5dc3d018d56bbfca89ad6b52e6982be32b5776bc46df4392ceae0603cef062e0` |
 
 ```sh
 python3 paper/build.py --check

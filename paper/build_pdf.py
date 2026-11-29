@@ -55,9 +55,9 @@ def label_paragraph(blocks, label):
 
 def break_identifier(name):
     """Permit line breaks in long declaration names without changing their glyphs."""
-    if not re.fullmatch(r"[A-Za-z0-9_.'-]+", name):
+    if not re.fullmatch(r"[A-Za-z0-9_.'/-]+", name):
         raise ValueError(f"Unexpected source identifier: {name}")
-    parts = re.split(r"(?<=[._])|(?<=[a-z])(?=[A-Z])", name)
+    parts = re.split(r"(?<=[._/])|(?<=[a-z])(?=[A-Z])", name)
     return r"\allowbreak{}".join(p.replace("_", r"\_") for p in parts)
 
 
@@ -117,11 +117,16 @@ def transform_links(blocks, part, headers, revision):
             suffix = "#" + url.fragment if url.fragment else ""
             value[2][0] = REPOSITORY + revision + "/" + quote(path, safe="/") + suffix
             if part == "statement-audit" and source.suffix == ".lean" and url.fragment:
-                if not re.fullmatch(r"L[1-9]\d*", url.fragment):
+                match = re.fullmatch(r"L([1-9]\d*)(?:-L([1-9]\d*))?", url.fragment)
+                if not match:
                     raise ValueError(f"Invalid Lean line locator {url.fragment}")
+                span = match[1] + ("--" + match[2] if match[2] else "")
+                loc_file = (source.relative_to(ROOT).as_posix()
+                            if source.parent.name in ("Challenge", "Solution")
+                            else source.name)
                 label = plain(value[1])
                 value[1] = [raw("RawInline", break_identifier(label)), node("Space", []),
-                            raw("RawInline", r"\locator{" + break_identifier(source.name) + ":" + url.fragment[1:] + "}")]
+                            raw("RawInline", r"\locator{" + break_identifier(loc_file) + ":" + span + "}")]
         elif kind in ("Para", "Plain") and part != "statement-audit":
             item["c"] = source_notes(linkify_mentions(value)) if kind == "Para" else linkify_mentions(value)
         elif kind == "Math" and value[0]["t"] == "DisplayMath":
@@ -205,8 +210,8 @@ def build(directory, args):
     if manifest["repository"] + "/blob/" != REPOSITORY:
         raise ValueError("Unexpected source repository in the release manifest")
     revision = args.revision or manifest["revision"]
-    if not re.fullmatch(r"[a-f0-9]{40}", revision):
-        raise ValueError("Expected a full source commit hash")
+    if revision != "main" and not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("Expected 'main' or a full source commit hash")
     pandoc = os.environ.get("PANDOC", "pandoc")
     doc = manuscript(pandoc, attachment.stat().st_size, revision)
     env = dict(os.environ, SOURCE_DATE_EPOCH=EPOCH, FORCE_SOURCE_DATE="1", TZ="UTC", LC_ALL="C")

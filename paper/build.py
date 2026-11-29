@@ -187,15 +187,18 @@ def chapter(path, included, theorems):
                         raise ValueError(f'{path.name}: {leaf} is missing from {target.name}:{lines[1]}')
                     audit_count += 1
                     line_span = lines[1] + ('–' + lines[2] if lines[2] else '')
+                    loc_file = (target.relative_to(ROOT).as_posix()
+                                if target.parent.name in ('Challenge', 'Solution')
+                                else target.name)
                     c[1].extend([{'t': 'Space'}, {
                         't': 'Span',
                         'c': [['', ['source-locator'], []], [
-                            {'t': 'Str', 'c': f'({target.name}:{line_span})'}]],
+                            {'t': 'Str', 'c': f'({loc_file}:{line_span})'}]],
                     }])
             else:
                 dest[0]=quote(os.path.relpath(target, PAPER),safe='/')+('#'+url.fragment if url.fragment else '')
-    if path.name == 'statement-audit.md' and audit_count != 102:
-        raise ValueError(f'Expected 102 declaration locators in Appendix B, found {audit_count}')
+    if path.name == 'statement-audit.md' and audit_count != 108:
+        raise ValueError(f'Expected 108 declaration locators in Appendix B, found {audit_count}')
     return tree, title, sections
 
 
@@ -290,8 +293,8 @@ class LinkCheck(HTMLParser):
         missing = self.jumps - self.ids
         if missing:
             raise ValueError(f'Broken internal anchors: {sorted(missing)}')
-        if self.figures != 3 or self.locators != 102:
-            raise ValueError(f'Expected 3 figures and 102 printed declaration locators, found {self.figures} and {self.locators}')
+        if self.figures != 3 or self.locators != 108:
+            raise ValueError(f'Expected 3 figures and 108 printed declaration locators, found {self.figures} and {self.locators}')
 
 
 def html_edition(tree, title, contents):

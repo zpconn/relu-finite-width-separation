@@ -1,0 +1,83 @@
+name: Verify proofs, comparator, and manuscript
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  integrity:
+    name: Proof supplement, static checks, and manuscript editions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify embedded proof supplement offline
+        run: python3 paper/proof_attachment.py --verify paper/proof-sources.zip
+
+      - name: Static checks on metadata, Challenge imports, and zero-sorry proofs
+        run: |
+          python3 -c '
+          import json, re
+          from pathlib import Path
+
+          # JSON manifests
+          for rel in ("Comparator/comparator.json", "paper/00README.json", "paper/source-revision.json"):
+              json.loads(Path(rel).read_text())
+
+          # Mathlib-only Challenge check
+          chal = Path("Challenge/Basic.lean").read_text()
+          imports = re.findall(r"(?m)^\s*import\s+([\w.]+)", chal)
+          assert imports and all(i.startswith("Mathlib.") for i in imports), f"Non-Mathlib imports: {imports}"
+
+          # Zero forbidden tokens in Solution and formal/
+          forbidden = re.compile(r"\b(?:sorry|admit|axiom|sorryAx|native_decide|unsafe|implemented_by|extern)\b")
+          for p in [Path("Solution/Basic.lean"), *sorted(Path("formal").glob("*.lean"))]:
+              clean = re.sub(r"/\-.*?\-/|--[^\n]*", "", p.read_text(), flags=re.S)
+              hit = forbidden.findall(clean)
+              assert not hit, f"Forbidden tokens in {p}: {sorted(set(hit))}"
+          print("Static metadata and zero-sorry checks passed.")
+          '
+
+      - name: Install Pandoc and verify paper.html and paper-reader.md
+        run: |
+          curl -sSL https://github.com/jgm/pandoc/releases/download/3.10.2/pandoc-3.10.2-1-amd64.deb -o /tmp/pandoc.deb
+          sudo dpkg -i /tmp/pandoc.deb
+          python3 paper/build.py --check
+
+  lean-comparator:
+    name: Mathlib-only Challenge, Solution, kernel Expr equality, and VerifyAxioms
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/local/share/powershell /usr/local/share/chromium || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Install elan and Lean v4.35.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.35.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Clone pinned predecessor and populate Mathlib cache
+        run: |
+          git clone https://github.com/zpconn/layer-rate-bias.git replay-predecessor
+          git -C replay-predecessor checkout --detach 5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895
+          (cd replay-predecessor/formal && lake exe cache get && lake build)
+
+      - name: Verify Challenge/Basic.lean, Solution/Basic.lean, kernel Expr match, and VerifyAxioms.lean
+        run: python3 scripts/verify_challenge.py --predecessor replay-predecessor

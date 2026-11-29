@@ -1,15 +1,46 @@
 cff-version: 1.2.0
-message: "Please cite the manuscript when referring to these results, experiments or Lean proofs."
+message: "If you use this paper, empirical archive, or Lean 4 formalization, please cite this work."
 title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
+type: software
 authors:
-  - family-names: Conn
-    given-names: Zach
+  - family-names: "Conn"
+    given-names: "Zach"
+    email: "zpconn@gmail.com"
+abstract: >-
+  Lean 4 formalization, standalone Mathlib-only comparator specification,
+  numerical calibration archive (up to 2^31 neurons), and AMS preprint proving
+  a sharp finite-width separation for two-layer neural networks on odd regular
+  circle grids under mirrored Gaussian initialization: C^3 activations with
+  bounded first three derivatives and positive-definite population Grams obey
+  an O(1/m) signed layer-rate bias law over exponentially long horizons and on
+  high-probability interpolating endpoints (with a bounded C^infinity
+  counterexample proving conditioning is necessary), globally frozen ReLU obeys
+  the unconditional O(1/m) endpoint law, and live moving-gate ReLU obeys an
+  exact Theta(m^(-1/2)) endpoint separation with strictly positive
+  target-dependent coefficients across every measurable selection of global
+  Clarke flows—scaling as Theta(N / sqrt(m)) on 1 + cos(u) versus
+  Theta(1 / sqrt(m)) with pure Filippov sliding on the constant target.
+keywords:
+  - "neural tangent kernel"
+  - "finite-width corrections"
+  - "ReLU networks"
+  - "layer-rate bias"
+  - "Clarke differential inclusions"
+  - "Filippov sliding"
+  - "mirrored initialization"
+  - "Lean 4"
+  - "formalized mathematics"
 repository-code: "https://github.com/zpconn/circle-finite-width-separation"
+url: "https://github.com/zpconn/circle-finite-width-separation"
+license: "Apache-2.0"
+version: "1.0.0"
+date-released: "2026-11-29"
 preferred-citation:
   type: unpublished
   title: "Moving ReLU Gates Break the O(1/m) Finite-Width Bias Law: A Machine-Checked Separation"
   authors:
-    - family-names: Conn
-      given-names: Zach
+    - family-names: "Conn"
+      given-names: "Zach"
+      email: "zpconn@gmail.com"
   year: 2026
   url: "https://github.com/zpconn/circle-finite-width-separation/blob/main/paper/paper.pdf"

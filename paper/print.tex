@@ -4,6 +4,7 @@
 \usepackage[left=33mm,right=33mm,top=29mm,bottom=28mm,headheight=13pt,headsep=13pt]{geometry}
 \usepackage[T1]{fontenc}
 \DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\newcommand{\DoNotLoadEpstopdf}{}
 \usepackage{lmodern,microtype,amssymb,longtable,booktabs,array,calc,graphicx,float,color}
 \usepackage[unicode]{hyperref}
 \usepackage{bookmark}
@@ -39,7 +40,10 @@ $endif$
 \makeatother
 \title[Moving ReLU gates and finite-width bias]{$title$}
 \author{$author$}
-\date{}
+\email{zpconn@gmail.com}
+\date{November 29, 2026}
+\subjclass[2020]{Primary 68T07; Secondary 34A60, 49J52, 60F05, 68V20}
+\keywords{Neural tangent kernel, finite-width corrections, ReLU networks, layer-rate bias, Clarke differential inclusions, Filippov sliding, mirrored initialization, Lean~4, formal verification}
 \pdfinfoomitdate=1
 \pdfsuppressptexinfo=15
 \pdftrailerid{}

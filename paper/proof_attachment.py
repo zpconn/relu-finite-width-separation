@@ -146,20 +146,21 @@ def checksum_manifest(files):
 def check_audit(text, ledger, files):
     """Match each linked source line to its qualified name in the kernel ledger."""
     entries = {(row[0], row[2]): row[4] for row in ledger}
-    anchors = re.findall(r"\[([^\]]+)\]\(\.\./formal/(\w+)\.lean#L(\d+)\)", text)
-    for label, module, number in anchors:
+    anchors = re.findall(r"\[([^\]]+)\]\(\.\./formal/(\w+)\.lean#L(\d+)(?:-L(\d+))?\)", text)
+    for label, module, start_s, end_s in anchors:
         name = label.removeprefix("CircleFiniteWidth.")
         if name.startswith(("Headline", "Smooth", "ReLU", "ActivationBands.", "CounterModel.")):
             name = "CircleFiniteWidth." + name
         if entries.get((module, name)) != "safe":
             raise ValueError(f"Statement audit names an unverified declaration: {label}")
         lines = files[f"formal/{module}.lean"].decode().splitlines()
-        n = int(number)
+        n = int(start_s)
+        end_n = int(end_s) if end_s else n
         suffix = name.rsplit(".", 1)[-1]
         position = rf"\b(?:def|theorem|lemma|structure|inductive|abbrev)\s+(?:\w+\.)*{re.escape(suffix)}\b"
-        if not (1 <= n <= len(lines) and re.search(position, lines[n - 1])):
+        if not (1 <= n <= end_n <= len(lines) and re.search(position, lines[n - 1])):
             raise ValueError(f"Statement audit line differs: {label} at {module}.lean:{n}")
-    if not anchors or len(anchors) != len(re.findall(r"\.lean#L\d+\)", text)):
+    if not anchors or len(anchors) != len(re.findall(r"\.\./formal/\w+\.lean#L\d+(?:-L\d+)?\)", text)):
         raise ValueError("A statement-audit anchor is missing or has unexpected syntax")
     return len(anchors)
 
