@@ -37,8 +37,8 @@ The last command compiles the archive in a fresh directory with shell escape dis
 
 | Artifact | Release SHA-256 |
 |---|---|
-| PDF | `67eed6c1be3cda6afce9b216a5d30a1b5e8458a419b91ced119d82ba1cbc0ff4` |
-| Standalone typesetting archive | `e985535168a8b67e0792d12bd399a2a4c88afedd9dcbea5a96be94b16f7c0f1a` |
+| PDF | `278e10f2da52d407a8b0cc03e4b6c7a162223b963c853bd38b76b68f83451347` |
+| Standalone typesetting archive | `4168c62126d60b6099ee1f0c847591a77832240d3d1038c97eb1ac92a84f53a7` |
 | Embedded proof and figure supplement | `5dc3d018d56bbfca89ad6b52e6982be32b5776bc46df4392ceae0603cef062e0` |
 
 ```sh
