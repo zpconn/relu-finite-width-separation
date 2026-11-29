@@ -1,4 +1,24 @@
-# Tier 1 formal proofs
+# Lean proofs of the finite-width separation
+
+The complete paper was checked from source commit `8774aedb490d70197c54f84058ae6f4cc7a4d7a1` with Lean 4.35.0. Both the standard and paranoid kernels accepted the same 775,217,211-byte proof export. The audit covers every local Lean source and its pinned predecessor imports. [Full receipt](verification-1b/receipt.json) · [Declaration and axiom inventory](verification-1b/declarations.tsv) · [Standard kernel](verification-1b/leanchecker.log) · [Paranoid kernel](verification-1b/leanchecker-paranoid.log)
+
+| Source | Modules | Safe declarations | Theorems |
+|---|---:|---:|---:|
+| This repository | 217 | 5,495 | 4,275 |
+| Pinned predecessor | 48 | 2,181 | 1,865 |
+| Total | 265 | 7,676 | 6,140 |
+
+The complete inventory contains zero unsafe declarations. All proofs use only `propext`, `Classical.choice` and `Quot.sound`. The source scan rejects `sorry`, `admit` and `native_decide`. The two kernels took 22 minutes 50 seconds and 32 minutes 6 seconds respectively.
+
+| Complete verification artifact | SHA-256 |
+|---|---|
+| Receipt JSON | `5d580f512feebc9e69634ce4760a32bda3dd6f26967b43ce9cae6a234e3e5186` |
+| Exported proofs | `9c797b620ba8b2c378cd194e5804be19c32a444c8571cb7abedeb0ed022bcf9b` |
+| Declaration inventory | `a0ca9716069eeb6c7cfd52bf820e6432e596c669b801d991d1a7e701b379155b` |
+
+`CircleFiniteWidth.HeadlineReLU.coupled_law` collects the two physical endpoint laws, strict positivity, both coefficient limits and the constant target's sliding witness. Its `mixed_endpoint` and `constant_endpoint` specializations expose the finite-network shortfall directly. `separation` proves that the shortfall times physical width tends to positive infinity. `coefficient_limits` and `pure_sliding` expose the normalized limits, certified enclosures and squared-gate identity. The smooth and frozen statements and their earlier replay are documented below. [Moving-gate endpoint laws](HeadlineReLUComplete.lean) · [Coefficients and limits](HeadlineReLU.lean)
+
+## Reproduce the checks
 
 The build reuses the predecessor at commit `5f4f35d1f3d475c6c9fe5e600e1d44f9f3a0b895`. In the shared workspace its formal source is `../white-box-undetectable-structure/release/layer-rate-bias/formal`, relative to the research repository. The Python utilities require Python 3.11 or later, Git and elan with Lean 4.35.0 installed. Set `CIRCLE_PREDECESSOR` to the root of a different checkout of that exact revision when needed. For a fresh installation, prepare the predecessor's pinned Mathlib and Lean cache in your private copy using the setup in its `formal/README.md`. [Numerical and dependency setup](../REPRODUCE-next.md)
 
@@ -14,7 +34,7 @@ The incremental command loads editor objects for prerequisite predecessor module
 For a clean kernel replay, run the following command. `--workers` controls concurrent frontend compilations. Both kernel checkers read the same immutable exported proof stream concurrently. Set `--checker-workers 1` to replay them sequentially with lower peak memory use.
 
 ```sh
-python3 formal/verify.py --workers 4 --report formal/verification
+python3 formal/verify.py --workers 4 --report /tmp/circle-separation-replay
 ```
 
 The verifier compiles the local modules and every transitively imported predecessor source in a fresh directory. It checks the predecessor sources against the pinned Git objects and checks the exact Git revisions and tracked sources of the Mathlib dependencies. It scans project sources for unchecked proof commands, obtains an inventory from Lean including private declarations, and exports the dependency closure of every safe declaration. Every exported theorem must carry its proof body. The export's axioms are restricted to `propext`, `Quot.sound` and `Classical.choice`. Both `leanchecker` and `leanchecker-paranoid` independently replay the closed export. The JSON receipt records module names, source digests, dependency revisions, safe-root count and the proof-stream digest. The accompanying TSV enumerates the axiom dependencies of each declaration.
@@ -32,7 +52,7 @@ python3 formal/finite_certificate_sources.py --check
 ```
 
 
-## Verified release
+## Original companion verification
 
 Both Lean kernels accepted the proof export from a clean checkout of `f7af390`. The rebuild covered all 66 local modules and 44 modules from the pinned predecessor. Their inventory contains 4,044 safe declarations, including 3,203 theorems. The local modules contribute 1,994 declarations and 1,461 theorems. The export uses only `propext`, `Quot.sound` and `Classical.choice`. [Verification receipt](verification/receipt.json) · [Declaration inventory](verification/declarations.tsv)
 
